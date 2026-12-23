@@ -6,15 +6,35 @@
   <title>SAGE // Daily Flow</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#111312" />
+  <meta name="theme-color" content="#0b0d0c" />
 </head>
 <body>
   <div class="container">
-    <h1>SAGE // FLOW</h1>
-    <p class="subtitle">Dump your messy tasks below. AI will organize them into a realistic timetable with alarms.</p>
+        <div class="top-utility">
+      <div id="xpBadge" class="xp-badge" title="Complete tasks to earn XP & rank up!">LVL 1 • NOVICE (0 XP)</div>
+    </div>
+
+    <div class="theme-box">
+      <span class="label-muted">Choose Your Preferred Theme:</span>
+      <div class="theme-dots">
+        <button type="button" class="theme-dot gold" onclick="setTheme('gold')" title="Midnight Gold"></button>
+        <button type="button" class="theme-dot emerald" onclick="setTheme('emerald')" title="Emerald Botanical"></button>
+        <button type="button" class="theme-dot crimson" onclick="setTheme('crimson')" title="Crimson Noir"></button>
+        <button type="button" class="theme-dot amethyst" onclick="setTheme('amethyst')" title="Royal Amethyst"></button>
+        <button type="button" class="theme-dot cobalt" onclick="setTheme('cobalt')" title="Cobalt Night"></button>
+        <button type="button" class="theme-dot sunset" onclick="setTheme('sunset')" title="Amber Sunset"></button>
+      </div>
+    </div>
+    <header class="brand-header">
+      <img src="icon.png" alt="SAGE Crest" class="brand-crest" onerror="this.style.display='none'" />
+      <div>
+        <h1>SAGE // FLOW</h1>
+        <p class="subtitle">Dump your messy tasks below. AI will organize them into a realistic timetable with alarms.</p>
+      </div>
+    </header>
 
     <div class="controls" style="align-items:center; justify-content:space-between;">
-      <span style="color:#8f8a80; font-size:0.9rem;">Start Time:</span>
+      <span class="label-muted">Start Time:</span>
       <div class="time-group">
         <select id="startHour">
           <option value="12">12</option>
@@ -52,17 +72,42 @@
       </div>
     </div>
 
+    <div class="presets">
+      <span class="label-muted">Quick Fill:</span>
+      <button type="button" class="chip" onclick="loadPreset('sage')">✦ SAGE Creator</button>
+      <button type="button" class="chip" onclick="loadPreset('code')">⌨ Deep Code</button>
+      <button type="button" class="chip" onclick="loadPreset('reset')">☕ Light Reset</button>
+    </div>
+
     <textarea id="taskInput" placeholder="Example: Code my schedule app for 1.5 hrs, write song lyrics for 45 mins, read 2 chapters, take a short break"></textarea>
 
-    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;">
-      <button id="generateBtn" class="primary" style="margin-top:0; flex:1; min-width:200px;" onclick="buildSchedule()">ARRANGE MY DAY WITH AI</button>
+    <div class="action-bar">
+      <button id="generateBtn" class="primary" onclick="buildSchedule()">ARRANGE MY DAY WITH AI</button>
       <select id="chimeStyle" onchange="saveChimeChoice()" title="Alarm Sound">
+        <option value="custom">My loaded song</option>
         <option value="bell">Bell (528Hz)</option>
         <option value="chord">Studio Chord</option>
         <option value="pulse">Focus Pulse</option>
       </select>
       <button type="button" class="now-btn" onclick="playChime()">TEST</button>
+      <button type="button" id="rainBtn" class="now-btn" onclick="toggleRain()">🌧 RAIN</button>
       <button type="button" class="now-btn" onclick="clearSchedule()">CLEAR</button>
+    </div>
+
+          <div class="music-deck">
+      <div class="music-top">
+        <span id="trackTitle" class="track-title">🎵 Mood Deck: No songs loaded</span>
+        <div class="music-btns">
+          <label class="chip" style="cursor:pointer;">
+            📂 Pick Songs
+            <input type="file" id="songPicker" accept="audio/*" multiple onchange="loadCustomPlaylist(event)" style="display:none;" />
+          </label>
+          <button type="button" id="prevTrackBtn" class="chip" onclick="prevTrack()" style="display:none;" title="Previous Song">⏮</button>
+          <button type="button" id="musicPlayBtn" class="chip" onclick="toggleCustomSong()" style="display:none;">▶ Play</button>
+          <button type="button" id="nextTrackBtn" class="chip" onclick="nextTrack()" style="display:none;" title="Next Song">⏭</button>
+        </div>
+      </div>
+      <audio id="customAudio" onended="nextTrack()"></audio>
     </div>
 
     <div id="statusText" class="status"></div>
@@ -85,7 +130,36 @@
       <div id="liveTimer" class="live-timer">--:--</div>
     </div>
 
+    <div id="scheduleTools" class="schedule-tools" style="display:none;">
+      <button type="button" class="chip" onclick="exportCalendar()">📅 Add to Calendar</button>
+      <button type="button" class="chip" onclick="shiftSchedule(15)">+15m Delay</button>
+      <button type="button" class="chip" onclick="copySchedule()">Copy WhatsApp</button>
+      <button type="button" class="chip" onclick="addManualTask()">+ Add Task</button>
+    </div>
+
     <div id="scheduleOutput" class="schedule"></div>
+        <section class="horizons-section">
+      <div class="horizons-header">
+        <h2>LONG-TERM HORIZONS</h2>
+        <span class="label-muted">Days • Months • Years</span>
+      </div>
+
+      <div class="horizon-form">
+        <input type="text" id="goalTitle" placeholder="Big goal (e.g., Release Debut EP, Master React)" />
+        <div class="horizon-inputs">
+          <input type="number" id="goalAmount" min="1" max="99" value="3" />
+          <select id="goalUnit">
+            <option value="days">Days</option>
+            <option value="months" selected>Months</option>
+            <option value="years">Years</option>
+          </select>
+          <button type="button" class="now-btn" onclick="addGoal()">+ ADD GOAL</button>
+        </div>
+      </div>
+
+      <div id="goalsOutput" class="goals-list"></div>
+    </section>
+
   </div>
 
   <script src="script.js"></script>
