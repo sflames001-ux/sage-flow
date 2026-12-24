@@ -9,9 +9,9 @@
   <meta name="theme-color" content="#090d16" />
 </head>
 <body>
-  <!-- LEVEL UP CELEBRATION MODAL -->
+  <!-- LEVEL UP CELEBRATION -->
   <div id="levelUpToast" class="levelup-toast" style="display:none;"></div>
-   <!-- CONTINUOUS RINGING ALARM MODAL -->
+   <!-- CONTINUOUS ALARM -->
   <div id="ringingModal" class="alarm-modal" style="display:none;">
     <div class="alarm-box">
       <div class="alarm-pulse-icon">⏰</div>
@@ -25,7 +25,7 @@
   </div>
 
   <div class="app-shell">
-    <!-- TOP HEADER WITH MASTER PLANNER LOGO -->
+    <!-- TOP HEADER -->
     <header class="topbar">
       <div class="brand" onclick="showPage('welcome')" style="cursor:pointer;">
         <svg class="app-logo" viewBox="0 0 44 44" fill="none">
@@ -58,7 +58,7 @@
       <button type="button" class="nav-btn" data-page="contact" onclick="showPage('contact')">Contact Us</button>
     </nav>
 
-    <!-- GLOBAL MUSIC PLAYER BAR (Saves songs permanently in browser storage) -->
+    <!-- GLOBAL MUSIC PLAYER BAR -->
     <div class="music-bar">
       <div class="music-info">
         <span id="trackTitle">🎵 Focus Music: No songs saved yet</span>
@@ -75,7 +75,7 @@
       <audio id="audioPlayer" onended="nextTrack()"></audio>
     </div>
 
-    <!-- PAGE 1: WELCOME PAGE WITH SLIDING HERO BANNER -->
+    <!-- PAGE 1: WELCOME PAGE-->
     <section id="page-welcome" class="page active">
       <div class="hero-card slider-card">
         <span class="badge">BY SAGE</span>
@@ -223,7 +223,7 @@
       <div id="reminderList" class="item-list"></div>
     </section>
 
-    <!-- PAGE 5: MONTHLY CALENDAR & PUBLIC HOLIDAYS -->
+    <!-- PAGE 5: MONTHLY CALENDAR -->
     <section id="page-calendar" class="page">
       <div class="section-head">
         <h2 id="calMonthYear">Calendar</h2>
@@ -275,7 +275,7 @@
         <p class="muted">Choose the sound played for scheduled tasks and calendar events.</p>
         <div class="input-row" style="margin-top:10px;">
                     <select id="alarmSoundSelect" onchange="saveAlarmSound()">
-            <option value="bell">Golden Bell (528Hz)</option>
+            <option value="bell">Golden Bell</option>
             <option value="chord">Studio Chord</option>
             <option value="pulse">Double Focus Pulse</option>
             <option value="tiktok">TikTok Viral Alarm</option>
@@ -295,13 +295,13 @@
       </div>
     </section>
 
-    <!-- PAGE 7: ABOUT MASTER PLANNER -->
+    <!-- PAGE 7: ABOUT -->
     <section id="page-about" class="page">
       <h2>About Master Planner</h2>
       <div class="card-box">
         <p><strong>Master Planner</strong> is a modern personal productivity, to-do list, and AI scheduling web application developed by <strong>SAGE</strong>.</p>
         <p style="margin-top:10px;">Designed to be simple, fast, and distraction-free, Master Planner combines daily task management, smart AI time-blocking, escalating proximity reminders, offline song storage, and monthly holiday calendars in one clean workspace.</p>
-        <p class="muted" style="margin-top:14px;">Version 3.0 • Engineered by SAGE</p>
+        <p class="muted" style="margin-top:14px;"> Engineered by SAGE</p>
       </div>
     </section>
 
