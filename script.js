@@ -702,8 +702,6 @@ function playSoundByType(sound) {
     note(1056.00, 0.10, 1.4, "sine");
   }
 }
-In renderReminders(), when cp.offset === 0 (exact due time), call startContinuousAlarm("⏰ DUE NOW: " + rem.title, rem.sound || "bell"); instead of alert(...)—and do the same inside addCalendarEvent() when a calendar event's time arrives!In renderReminders(), when cp.offset === 0 (exact due time), call startContinuousAlarm("⏰ DUE NOW: " + rem.title, rem.sound || "bell"); instead of alert(...)—and do the same inside addCalendarEvent() when a calendar event's time arrives!
-
 function playAlarmSound() {
   playSoundByType(localStorage.getItem("mp_alarm_sound") || "bell");
 }
