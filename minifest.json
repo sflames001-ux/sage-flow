@@ -1,10 +1,12 @@
+
 {
-  "name": "SAGE // FLOW",
-  "short_name": "SAGE Flow",
-  "start_url": ".",
+  "name": "Master Planner",
+  "short_name": "Master Planner",
+  "description": "AI Daily Quest Planner & Productivity Studio by SAGE",
+  "start_url": "/",
   "display": "standalone",
-  "background_color": "#111312",
-  "theme_color": "#111312",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
   "icons": [
     {
       "src": "icon.png",
