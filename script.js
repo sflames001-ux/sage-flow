@@ -45,6 +45,11 @@ function setTheme(mode) {
   }
   localStorage.setItem("mp_theme", mode);
   updateThemeButtons(mode);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", mode === "light" ? "#f8fafc" : "#090d16");
+  }
 }
 
 function applySavedTheme() {
@@ -239,7 +244,8 @@ function renderTodos() {
     container.appendChild(card);
   });
 }
-/* --- AI SCHEDULE PLANNER (WITH JSON BUG FIX & FALLBACK) --- */
+
+/* --- AI SCHEDULE PLANNER --- */
 function setNow() {
   const now = new Date();
   let h = now.getHours();
@@ -314,213 +320,193 @@ async function generateAISchedule() {
         ' (24-hour HH:MM). Return ONLY a valid JSON array: [{"start":"09:00","end":"09:45","task":"Task"}]. Tasks: ' + rawText;
       const base = "https://generativelanguage." + "googleapis.com";
       const path = "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=";
-      const res = await fetch(base + path + personalKey, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error.message);
-      let txt = data.candidates[0].content.parts[0].text;
-      txt = txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1);
-      plan = JSON.parse(txt);
-    } else {
-      const res = await fetch("/api/schedule", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tasks: rawText, startTime: startTime })
-      });
-      const rawBody = await res.text();
-      if (!res.ok || rawBody.trim().startsWith("<")) {
-        throw new Error("Server route unavailable");
-      }
-      const data = JSON.parse(rawBody);
-      if (data.error) throw new Error(data.error);
-      plan = data.plan;
-    }
-
-    localStorage.setItem("mp_schedule", JSON.stringify(plan));
-    renderSchedule();
-    status.textContent = "Schedule arranged and saved!";
-  } catch (err) {
-    const fallbackPlan = buildSmartFallbackPlan(rawText, startTime);
-    localStorage.setItem("mp_schedule", JSON.stringify(fallbackPlan));
-    renderSchedule();
-    status.textContent = "Arranged using offline smart planner (add a free API key in Settings for AI durations).";
-  } finally {
-    btn.disabled = false;
-  }
+const res = await fetch(base + path + personalKey, {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+contents: [{ parts: [{ text: prompt }] }],
+generationConfig: { responseMimeType: "application/json" }
+})
+});
+const data = await res.json();
+if (data.error) throw new Error(data.error.message);
+let txt = data.candidates[0].content.parts[0].text;
+txt = txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1);
+plan = JSON.parse(txt);
+} else {
+const res = await fetch("/api/schedule", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ tasks: rawText, startTime: startTime })
+});
+const rawBody = await res.text();
+if (!res.ok || rawBody.trim().startsWith("<")) {
+throw new Error("Server route unavailable");
 }
-
+const data = JSON.parse(rawBody);
+if (data.error) throw new Error(data.error);
+plan = data.plan;
+}
+localStorage.setItem("mp_schedule", JSON.stringify(plan));
+renderSchedule();
+status.textContent = "Schedule arranged and saved!";
+} catch (err) {
+const fallbackPlan = buildSmartFallbackPlan(rawText, startTime);
+localStorage.setItem("mp_schedule", JSON.stringify(fallbackPlan));
+renderSchedule();
+status.textContent = "Arranged using offline smart planner (add a free API key in Settings for AI durations).";
+} finally {
+btn.disabled = false;
+}
+}
 function toggleScheduleItem(idx) {
-  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
-  if (!plan[idx]) return;
-  plan[idx].done = !plan[idx].done;
-  addXP(plan[idx].done ? 25 : -25);
-  localStorage.setItem("mp_schedule", JSON.stringify(plan));
-  renderSchedule();
+const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+if (!plan[idx]) return;
+plan[idx].done = !plan[idx].done;
+addXP(plan[idx].done ? 25 : -25);
+localStorage.setItem("mp_schedule", JSON.stringify(plan));
+renderSchedule();
 }
-
 function clearSchedule() {
-  localStorage.removeItem("mp_schedule");
-  renderSchedule();
-  document.getElementById("plannerStatus").textContent = "Schedule cleared.";
+localStorage.removeItem("mp_schedule");
+renderSchedule();
+document.getElementById("plannerStatus").textContent = "Schedule cleared.";
 }
-
 function renderSchedule() {
-  const container = document.getElementById("scheduleList");
-  if (!container) return;
-  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
-  container.innerHTML = "";
-
-  plan.forEach(function(item, idx) {
-    const card = document.createElement("div");
-    card.className = "list-card" + (item.done ? " done" : "");
-    card.innerHTML =
-      '<div class="list-left">' +
-        '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="toggleScheduleItem(' + idx + ')" />' +
-        '<span>' + item.task + '</span>' +
-      '</div>' +
-      '<span class="tag">' + format12Hour(item.start) + ' - ' + format12Hour(item.end) + '</span>';
-    container.appendChild(card);
-  });
+const container = document.getElementById("scheduleList");
+if (!container) return;
+const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+container.innerHTML = "";
+plan.forEach(function(item, idx) {
+const card = document.createElement("div");
+card.className = "list-card" + (item.done ? " done" : "");
+card.innerHTML =
+'' +
+'<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="toggleScheduleItem(' + idx + ')" />' +
+'' + item.task + '' +
+'' +
+'' + format12Hour(item.start) + ' - ' + format12Hour(item.end) + '';
+container.appendChild(card);
+});
 }
-
 function exportScheduleICS() {
-  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
-  if (plan.length === 0) {
-    alert("Generate a schedule first before exporting.");
-    return;
-  }
-  const now = new Date();
-  const datePrefix = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
-  let ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SAGE//Master Planner//EN"];
-  plan.forEach(function(item, i) {
-    const s = item.start.replace(":", "") + "00";
-    const e = item.end.replace(":", "") + "00";
-    ics.push("BEGIN:VEVENT", "UID:mp-" + datePrefix + "-" + i + "@sage", "DTSTART:" + datePrefix + "T" + s, "DTEND:" + datePrefix + "T" + e, "SUMMARY:" + item.task, "END:VEVENT");
-  });
-  ics.push("END:VCALENDAR");
-  const blob = new Blob([ics.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "master-planner-schedule.ics";
-  a.click();
+const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+if (plan.length === 0) {
+alert("Generate a schedule first before exporting.");
+return;
 }
-
+const now = new Date();
+const datePrefix = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
+let ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SAGE//Master Planner//EN"];
+plan.forEach(function(item, i) {
+const s = item.start.replace(":", "") + "00";
+const e = item.end.replace(":", "") + "00";
+ics.push("BEGIN:VEVENT", "UID:mp-" + datePrefix + "-" + i + "@sage", "DTSTART:" + datePrefix + "T" + s, "DTEND:" + datePrefix + "T" + e, "SUMMARY:" + item.task, "END:VEVENT");
+});
+ics.push("END:VCALENDAR");
+const blob = new Blob([ics.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+const a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "master-planner-schedule.ics";
+a.click();
+}
 /* --- REMINDERS & ALARMS --- */
 function getReminders() {
-  return JSON.parse(localStorage.getItem("mp_reminders") || "[]");
+return JSON.parse(localStorage.getItem("mp_reminders") || "[]");
 }
-
 function saveReminders(list) {
-  localStorage.setItem("mp_reminders", JSON.stringify(list));
+localStorage.setItem("mp_reminders", JSON.stringify(list));
 }
-
 function addReminder() {
-  const title = document.getElementById("remTitle").value.trim();
-  const timeVal = document.getElementById("remTime").value;
-  if (!title || !timeVal) {
-    alert("Please enter both a reminder title and date/time.");
-    return;
-  }
-  const list = getReminders();
-  list.push({ id: Date.now(), title: title, time: timeVal, triggered: false });
-  saveReminders(list);
-  document.getElementById("remTitle").value = "";
-  renderReminders();
+const title = document.getElementById("remTitle").value.trim();
+const timeVal = document.getElementById("remTime").value;
+if (!title || !timeVal) {
+alert("Please enter both a reminder title and date/time.");
+return;
 }
-
+const list = getReminders();
+list.push({ id: Date.now(), title: title, time: timeVal, triggered: false });
+saveReminders(list);
+document.getElementById("remTitle").value = "";
+renderReminders();
+}
 function deleteReminder(id) {
-  const list = getReminders().filter(function(r) { return r.id !== id; });
-  saveReminders(list);
-  renderReminders();
+const list = getReminders().filter(function(r) { return r.id !== id; });
+saveReminders(list);
+renderReminders();
 }
-
 function renderReminders() {
-  const container = document.getElementById("reminderList");
-  if (!container) return;
-  const list = getReminders();
-  container.innerHTML = "";
-
-  activeTimers.forEach(clearTimeout);
-  activeTimers = [];
-
-  if (list.length === 0) {
-    container.innerHTML = '<p class="muted" style="text-align:center; padding:16px;">No active reminders set.</p>';
-    return;
-  }
-
-  const nowMs = Date.now();
-  list.forEach(function(rem) {
-    const targetMs = new Date(rem.time).getTime();
-    const delay = targetMs - nowMs;
-    if (delay > 0) {
-      const tid = setTimeout(function() {
-        playAlarmSound();
-        alert("⏰ Master Planner Reminder: " + rem.title);
-      }, delay);
-      activeTimers.push(tid);
-    }
-
-    const formatted = new Date(rem.time).toLocaleString();
-    const card = document.createElement("div");
-    card.className = "list-card";
-    card.innerHTML =
-      '<div><strong>' + rem.title + '</strong><div class="muted">' + formatted + '</div></div>' +
-      '<button type="button" class="del-btn" onclick="deleteReminder(' + rem.id + ')">✕</button>';
-    container.appendChild(card);
-  });
+const container = document.getElementById("reminderList");
+if (!container) return;
+const list = getReminders();
+container.innerHTML = "";
+activeTimers.forEach(clearTimeout);
+activeTimers = [];
+if (list.length === 0) {
+container.innerHTML = 'No active reminders set.';
+return;
 }
-
+const nowMs = Date.now();
+list.forEach(function(rem) {
+const targetMs = new Date(rem.time).getTime();
+const delay = targetMs - nowMs;
+if (delay > 0) {
+const tid = setTimeout(function() {
+playAlarmSound();
+alert("⏰ Master Planner Reminder: " + rem.title);
+}, delay);
+activeTimers.push(tid);
+}
+const formatted = new Date(rem.time).toLocaleString();
+const card = document.createElement("div");
+card.className = "list-card";
+card.innerHTML =
+'' + rem.title + '' + formatted + '' +
+'✕';
+container.appendChild(card);
+});
+}
 function playAlarmSound() {
-  const sound = localStorage.getItem("mp_alarm_sound") || "bell";
-  if (sound === "custom" && playlist.length > 0) {
-    playTrack(trackIndex);
-    return;
-  }
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const now = ctx.currentTime;
-  function note(freq, offset, dur) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.setValueAtTime(freq, now + offset);
-    gain.gain.setValueAtTime(0.2, now + offset);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + offset);
-    osc.stop(now + offset + dur);
-  }
-  if (sound === "chord") {
-    note(349.23, 0, 1.5); note(440, 0.12, 1.5); note(523.25, 0.24, 1.5); note(659.25, 0.36, 1.8);
-  } else if (sound === "pulse") {
-    note(587.33, 0, 0.3); note(880, 0.18, 0.5);
-  } else {
-    note(528, 0, 1.4);
-  }
+const sound = localStorage.getItem("mp_alarm_sound") || "bell";
+if (sound === "custom" && playlist.length > 0) {
+playTrack(trackIndex);
+return;
 }
-
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const now = ctx.currentTime;
+function note(freq, offset, dur) {
+const osc = ctx.createOscillator();
+const gain = ctx.createGain();
+osc.frequency.setValueAtTime(freq, now + offset);
+gain.gain.setValueAtTime(0.2, now + offset);
+gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+osc.connect(gain);
+gain.connect(ctx.destination);
+osc.start(now + offset);
+osc.stop(now + offset + dur);
+}
+if (sound === "chord") {
+note(349.23, 0, 1.5); note(440, 0.12, 1.5); note(523.25, 0.24, 1.5); note(659.25, 0.36, 1.8);
+} else if (sound === "pulse") {
+note(587.33, 0, 0.3); note(880, 0.18, 0.5);
+} else {
+note(528, 0, 1.4);
+}
+}
 /* --- MONTHLY CALENDAR --- */
 function getCalEvents() {
-  return JSON.parse(localStorage.getItem("mp_cal_events") || "{}");
+return JSON.parse(localStorage.getItem("mp_cal_events") || "{}");
 }
-
 function saveCalEvents(obj) {
-  localStorage.setItem("mp_cal_events", JSON.stringify(obj));
+localStorage.setItem("mp_cal_events", JSON.stringify(obj));
 }
-
 function changeMonth(delta) {
-  calDate.setMonth(calDate.getMonth() + delta);
-  renderCalendar();
+calDate.setMonth(calDate.getMonth() + delta);
+renderCalendar();
 }
-
 function renderCalendar() {
-  const grid = document.getElementById("calendarGrid");
-  const title = document.getElementById("calMonthYear");
+const grid = document.getElementById("calendarGrid");
+const title = document.getElementById("calMonthYear");
 if (!grid || !title) return;
 const year = calDate.getFullYear();
 const month = calDate.getMonth();
@@ -564,7 +550,9 @@ return;
 dayEvents.forEach(function(evText, idx) {
 const row = document.createElement("div");
 row.className = "list-card";
-row.innerHTML = '📌 ' + evText + '✕';
+row.innerHTML =
+'📌 ' + evText + '' +
+'✕';
 listEl.appendChild(row);
 });
 }
@@ -587,7 +575,7 @@ saveCalEvents(eventsMap);
 renderCalendar();
 }
 /* --- CONTACT US FORM --- */
-function submitContact() {
+async function submitContact() {
 const name = document.getElementById("contactName").value.trim();
 const email = document.getElementById("contactEmail").value.trim();
 const msg = document.getElementById("contactMsg").value.trim();
@@ -596,8 +584,37 @@ if (!name || !email || !msg) {
 status.textContent = "Please fill in your name, email, and message.";
 return;
 }
+const ACCESS_KEY = "YOUR_WEB3FORMS_ACCESS_KEY";
+status.textContent = "Sending message...";
+if (ACCESS_KEY === "YOUR_WEB3FORMS_ACCESS_KEY") {
+const subject = encodeURIComponent("Master Planner Contact from " + name);
+const body = encodeURIComponent("From: " + name + " (" + email + ")\n\n" + msg);
+window.location.href = "mailto:your-email@example.com" + subject + "&body=" + body;
+status.textContent = "Opening your email app to send message...";
+return;
+}
+try {
+const response = await fetch("web3forms.com", {
+method: "POST",
+headers: { "Content-Type": "application/json", "Accept": "application/json" },
+body: JSON.stringify({
+access_key: ACCESS_KEY,
+subject: "Master Planner Feedback from " + name,
+name: name,
+email: email,
+message: msg
+})
+});
+const result = await response.json();
+if (result.success) {
 document.getElementById("contactName").value = "";
 document.getElementById("contactEmail").value = "";
 document.getElementById("contactMsg").value = "";
-status.textContent = "Thank you, " + name + "! Your message has been received by SAGE.";
+status.textContent = "Message sent! SAGE will get back to you soon.";
+} else {
+throw new Error(result.message || "Could not send message.");
+}
+} catch (err) {
+status.textContent = "Error sending message: " + err.message;
+}
 }

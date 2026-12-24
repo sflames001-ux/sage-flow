@@ -1,30 +1,33 @@
 :root {
-  --bg-page: #0b0f19;
-  --bg-card: #131a2a;
-  --bg-input: #0f1522;
-  --text-main: #f1f5f9;
+  color-scheme: dark;
+  --bg-page: #090d16;
+  --bg-card: #111827;
+  --bg-input: #0b1120;
+  --text-main: #f8fafc;
   --text-muted: #94a3b8;
   --accent: #3b82f6;
   --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-soft: rgba(59, 130, 246, 0.16);
   --gold: #f59e0b;
-  --border: #232e44;
+  --border: #1e293b;
   --danger: #ef4444;
   --success: #10b981;
 }
 
 body.light-theme {
-  --bg-page: #f1f5f9;
+  color-scheme: light;
+  --bg-page: #f8fafc;
   --bg-card: #ffffff;
-  --bg-input: #f8fafc;
+  --bg-input: #f1f5f9;
   --text-main: #0f172a;
-  --text-muted: #64748b;
+  --text-muted: #475569;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-soft: rgba(37, 99, 235, 0.12);
   --gold: #d97706;
-  --border: #e2e8f0;
+  --border: #cbd5e1;
 }
+
 
 * {
   box-sizing: border-box;
@@ -486,9 +489,9 @@ input:focus, select:focus, textarea:focus {
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
 }
-
 .cal-day {
   background: var(--bg-card);
+  color: var(--text-main);
   border: 1px solid var(--border);
   border-radius: 10px;
   min-height: 54px;
@@ -501,6 +504,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.85rem;
   font-weight: 600;
 }
+
 
 .cal-day:hover {
   border-color: var(--accent);
