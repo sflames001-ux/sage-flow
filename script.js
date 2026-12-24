@@ -5,21 +5,9 @@ let activeTimers = [];
 let calDate = new Date();
 let selectedDateStr = formatDateKey(new Date());
 let slideIndex = 0;
-
-const HERO_SLIDES = [
-  {
-    title: "Plan smarter, stay focused, and own your day.",
-    desc: "Welcome to Master Planner—an all-in-one productivity workspace built by SAGE. Manage to-do lists, set escalating reminders, and arrange your day with AI."
-  },
-  {
-    title: "Your music stays saved for every workout & study session.",
-    desc: "Pick songs from your phone or laptop once—Master Planner stores them offline so your focus playlist is always ready."
-  },
-  {
-    title: "Level up your habits with smart proximity alerts.",
-    desc: "Earn XP for every completed task, unlock new ranks, and get escalating reminders as deadlines draw near."
-  }
-];
+let slideTimer = null;
+let touchStartX = 0;
+let touchEndX = 0;
 
 window.onload = function() {
   applySavedTheme();
@@ -41,27 +29,47 @@ function formatDateKey(dateObj) {
   return y + "-" + m + "-" + d;
 }
 
-/* --- SLIDING WELCOME HERO --- */
+/* --- SLIDING WELCOME HERO (WITH SWIPE SUPPORT) --- */
 function startHeroSlider() {
-  setInterval(function() {
-    goToSlide((slideIndex + 1) % HERO_SLIDES.length);
-  }, 5000);
+  const viewport = document.getElementById("sliderViewport");
+  if (viewport) {
+    viewport.addEventListener("touchstart", function(e) {
+      touchStartX = e.changedTouches[0].screenX;
+      clearInterval(slideTimer);
+    }, { passive: true });
+
+    viewport.addEventListener("touchend", function(e) {
+      touchEndX = e.changedTouches[0].screenX;
+      handleSwipe();
+      resetSlideTimer();
+    }, { passive: true });
+  }
+  resetSlideTimer();
+}
+
+function resetSlideTimer() {
+  if (slideTimer) clearInterval(slideTimer);
+  slideTimer = setInterval(function() {
+    goToSlide((slideIndex + 1) % 3);
+  }, 5500);
+}
+
+function handleSwipe() {
+  const diff = touchStartX - touchEndX;
+  if (Math.abs(diff) < 40) return;
+  if (diff > 0) {
+    goToSlide((slideIndex + 1) % 3);
+  } else {
+    goToSlide((slideIndex + 2) % 3);
+  }
 }
 
 function goToSlide(idx) {
   slideIndex = idx;
-  const box = document.getElementById("heroSlideContent");
-  const titleEl = document.getElementById("slideTitle");
-  const descEl = document.getElementById("slideDesc");
-  if (!box || !titleEl || !descEl) return;
-
-  box.classList.add("fade-out");
-  setTimeout(function() {
-    titleEl.textContent = HERO_SLIDES[idx].title;
-    descEl.textContent = HERO_SLIDES[idx].desc;
-    box.classList.remove("fade-out");
-  }, 250);
-
+  const track = document.getElementById("sliderTrack");
+  if (track) {
+    track.style.transform = "translateX(-" + (idx * 33.3333) + "%)";
+  }
   document.querySelectorAll(".s-dot").forEach(function(dot, i) {
     dot.classList.toggle("active", i === idx);
   });
