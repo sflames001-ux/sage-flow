@@ -11,6 +11,18 @@
 <body>
   <!-- LEVEL UP CELEBRATION MODAL -->
   <div id="levelUpToast" class="levelup-toast" style="display:none;"></div>
+   <!-- CONTINUOUS RINGING ALARM MODAL -->
+  <div id="ringingModal" class="alarm-modal" style="display:none;">
+    <div class="alarm-box">
+      <div class="alarm-pulse-icon">⏰</div>
+      <h2 id="ringingTitle">Alarm Ringing!</h2>
+      <p id="ringingSub" class="muted">Master Planner Alert</p>
+      <div class="alarm-actions">
+        <button type="button" class="btn-outline" onclick="snoozeAlarm()">💤 Snooze 5m</button>
+        <button type="button" class="btn-primary" onclick="stopAlarm()">🛑 Stop Alarm</button>
+      </div>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- TOP HEADER WITH MASTER PLANNER LOGO -->
@@ -152,9 +164,19 @@
             <option value="6" selected>6</option><option value="7">7</option><option value="8">8</option>
             <option value="9">9</option><option value="10">10</option><option value="11">11</option>
           </select>
-          <select id="startMin">
-            <option value="00" selected>00</option><option value="15">15</option>
-            <option value="30">30</option><option value="45">45</option>
+                    <select id="startMin">
+            <option value="00" selected>00</option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option>
+            <option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option>
+            <option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option>
+            <option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option>
+            <option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option>
+            <option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option>
+            <option value="30">30</option><option value="31">31</option><option value="32">32</option><option value="33">33</option><option value="34">34</option>
+            <option value="35">35</option><option value="36">36</option><option value="37">37</option><option value="38">38</option><option value="39">39</option>
+            <option value="40">40</option><option value="41">41</option><option value="42">42</option><option value="43">43</option><option value="44">44</option>
+            <option value="45">45</option><option value="46">46</option><option value="47">47</option><option value="48">48</option><option value="49">49</option>
+            <option value="50">50</option><option value="51">51</option><option value="52">52</option><option value="53">53</option><option value="54">54</option>
+            <option value="55">55</option><option value="56">56</option><option value="57">57</option><option value="58">58</option><option value="59">59</option>
           </select>
           <select id="startPeriod">
             <option value="AM" selected>AM</option><option value="PM">PM</option>
@@ -186,10 +208,11 @@
         <div class="input-row">
           <input type="text" id="remTitle" placeholder="Reminder title (e.g., Flight check-in, Study)" />
           <input type="datetime-local" id="remTime" />
-          <select id="remSoundSelect">
+                    <select id="remSoundSelect">
             <option value="bell">Golden Bell</option>
             <option value="chord">Studio Chord</option>
             <option value="pulse">Urgent Pulse</option>
+            <option value="tiktok">TikTok Viral Alarm</option>
             <option value="custom">My Saved Song</option>
           </select>
           <button type="button" class="btn-primary" onclick="addReminder()">Set Reminder</button>
@@ -199,13 +222,6 @@
 
       <div id="reminderList" class="item-list"></div>
     </section>
-
-    <!-- PAGE 5: MONTHLY CALENDAR & PUBLIC HOLIDAYS -->
-    <section id="page-calendar" class="page">
-      <div class="section-head">
-        <h2 id="calMonthYear">Calendar</h2>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <select id="holidayCountry" onchange="saveCountryAndRender()" title="Public Holidays Country">
 
     <!-- PAGE 5: MONTHLY CALENDAR & PUBLIC HOLIDAYS -->
     <section id="page-calendar" class="page">
@@ -258,10 +274,11 @@
         <h3>Default Schedule & Event Chime</h3>
         <p class="muted">Choose the sound played for scheduled tasks and calendar events.</p>
         <div class="input-row" style="margin-top:10px;">
-          <select id="alarmSoundSelect" onchange="saveAlarmSound()">
+                    <select id="alarmSoundSelect" onchange="saveAlarmSound()">
             <option value="bell">Golden Bell (528Hz)</option>
             <option value="chord">Studio Chord</option>
             <option value="pulse">Double Focus Pulse</option>
+            <option value="tiktok">TikTok Viral Alarm</option>
             <option value="custom">My Saved Song</option>
           </select>
           <button type="button" class="btn-sm" onclick="playAlarmSound()">🔊 Preview Sound</button>
