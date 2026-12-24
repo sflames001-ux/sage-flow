@@ -535,3 +535,76 @@ input:focus, select:focus, textarea:focus {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
+
+/* SLIDING HERO BANNER & LEVEL-UP POPUP */
+.slider-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.slide-content {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.slide-content.fade-out {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
+.slider-dots {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.s-dot {
+  width: 24px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--border);
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.s-dot.active {
+  background: var(--accent);
+  width: 38px;
+}
+
+.levelup-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-weight: 700;
+  padding: 14px 22px;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(245, 158, 11, 0.45);
+  z-index: 9999;
+  text-align: center;
+  animation: popDown 0.35s ease;
+}
+
+@keyframes popDown {
+  from { opacity: 0; transform: translate(-50%, -18px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.cal-day.holiday {
+  border-color: var(--gold);
+}
+
+.holiday-tag {
+  font-size: 0.62rem;
+  color: var(--gold);
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.urgency-high {
+  border-left: 4px solid var(--danger) !important;
+}
