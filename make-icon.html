@@ -1,1 +1,42 @@
+<!DOCTYPE html>
+<html>
+<body style="background:#111; color:#fff; font-family:sans-serif; text-align:center; padding:40px;">
+  <h2>Master Planner Icon Generator</h2>
+  <canvas id="c" width="512" height="512" style="width:200px; height:200px; border-radius:36px; border:2px solid #3b82f6; margin-bottom:20px;"></canvas>
+  <br />
+  <a id="dlBtn" download="icon.png" style="display:inline-block; background:#3b82f6; color:#fff; font-weight:bold; text-decoration:none; padding:14px 24px; border-radius:10px; font-size:16px;">⬇ Download icon.png</a>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#090d16";
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 512, 512, 110);
+    ctx.fill();
+
+    ctx.lineWidth = 34;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.strokeStyle = "#3b82f6";
+    ctx.beginPath();
+    ctx.moveTo(125, 340);
+    ctx.lineTo(125, 175);
+    ctx.lineTo(205, 255);
+    ctx.lineTo(285, 175);
+    ctx.lineTo(285, 340);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(315, 275);
+    ctx.lineTo(355, 315);
+    ctx.lineTo(420, 225);
+    ctx.stroke();
+
+    document.getElementById("dlBtn").href = canvas.toDataURL("image/png");
+  </script>
+</body>
+</html>
 
