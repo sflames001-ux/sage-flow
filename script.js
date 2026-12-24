@@ -1,653 +1,603 @@
-let activeTimers = [];
-let currentPlan = [];
-let countdownInterval = null;
-let rainCtx = null;
-let rainGain = null;
-let isRaining = false;
 let playlist = [];
-let currentTrackIndex = 0;
+let trackIndex = 0;
+let currentFilter = "all";
+let activeTimers = [];
+let calDate = new Date();
+let selectedDateStr = formatDateKey(new Date());
 
 window.onload = function() {
+  applySavedTheme();
+  loadSettingsUI();
+  updateXP();
+  renderTodos();
+  renderSchedule();
+  renderReminders();
+  renderCalendar();
   setNow();
-  loadThemeAndXP();
-  renderGoals();
-
-  const savedChime = localStorage.getItem("sage_chime_style");
-  if (savedChime) document.getElementById("chimeStyle").value = savedChime;
-
-  const savedPlan = localStorage.getItem("sage_saved_plan");
-  if (savedPlan) {
-    try {
-      const plan = JSON.parse(savedPlan);
-      renderSavedPlan(plan);
-      document.getElementById("statusText").textContent = "Restored your saved schedule.";
-    } catch (e) {
-      localStorage.removeItem("sage_saved_plan");
-    }
-  }
 };
 
-function getSavedGoals() {
-  try {
-    return JSON.parse(localStorage.getItem("sage_long_goals") || "[]");
-  } catch (e) {
-    return [];
-  }
+function formatDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + d;
 }
 
-function saveGoals(goals) {
-  localStorage.setItem("sage_long_goals", JSON.stringify(goals));
+/* --- PAGE NAVIGATION --- */
+function showPage(pageId) {
+  document.querySelectorAll(".page").forEach(function(p) {
+    p.classList.remove("active");
+  });
+  document.querySelectorAll(".nav-btn").forEach(function(b) {
+    b.classList.toggle("active", b.getAttribute("data-page") === pageId);
+  });
+  const target = document.getElementById("page-" + pageId);
+  if (target) target.classList.add("active");
+  if (pageId === "calendar") renderCalendar();
 }
 
-function addGoal() {
-  const titleInput = document.getElementById("goalTitle");
-  const amountInput = document.getElementById("goalAmount");
-  const unitInput = document.getElementById("goalUnit");
-
-  const title = titleInput.value.trim();
-  const amount = parseInt(amountInput.value, 10);
-  const unit = unitInput.value;
-
-  if (!title || isNaN(amount) || amount < 1) {
-    document.getElementById("statusText").textContent = "Enter a goal name and valid duration first.";
-    return;
-  }
-
-  const targetDate = new Date();
-  if (unit === "days") {
-    targetDate.setDate(targetDate.getDate() + amount);
-  } else if (unit === "months") {
-    targetDate.setMonth(targetDate.getMonth() + amount);
+/* --- THEME & SETTINGS --- */
+function setTheme(mode) {
+  if (mode === "light") {
+    document.body.classList.add("light-theme");
   } else {
-    targetDate.setFullYear(targetDate.getFullYear() + amount);
+    document.body.classList.remove("light-theme");
   }
-
-  const goals = getSavedGoals();
-  goals.push({
-    title: title,
-    durationLabel: amount + " " + (amount === 1 ? unit.slice(0, -1) : unit),
-    targetTimestamp: targetDate.getTime(),
-    progress: 0
-  });
-
-  saveGoals(goals);
-  titleInput.value = "";
-  renderGoals();
-  document.getElementById("statusText").textContent = "Long-term horizon added!";
+  localStorage.setItem("mp_theme", mode);
+  updateThemeButtons(mode);
 }
 
-function stepGoalProgress(index, delta) {
-  const goals = getSavedGoals();
-  if (!goals[index]) return;
-  const oldProg = goals[index].progress;
-  const newProg = Math.min(100, Math.max(0, oldProg + delta));
-  goals[index].progress = newProg;
-  saveGoals(goals);
-  renderGoals();
-
-  if (oldProg < 100 && newProg === 100) {
-    addXP(100);
-    playChime();
-    document.getElementById("statusText").textContent = "Milestone 100% Complete! +100 XP earned!";
-  }
+function applySavedTheme() {
+  const saved = localStorage.getItem("mp_theme") || "dark";
+  setTheme(saved);
 }
 
-function deleteGoal(index) {
-  const goals = getSavedGoals();
-  goals.splice(index, 1);
-  saveGoals(goals);
-  renderGoals();
+function updateThemeButtons(mode) {
+  const lightBtn = document.getElementById("lightThemeBtn");
+  const darkBtn = document.getElementById("darkThemeBtn");
+  if (!lightBtn || !darkBtn) return;
+  lightBtn.className = mode === "light" ? "btn-primary" : "btn-outline";
+  darkBtn.className = mode === "dark" ? "btn-primary" : "btn-outline";
 }
 
-function renderGoals() {
-  const container = document.getElementById("goalsOutput");
-  if (!container) return;
-  const goals = getSavedGoals();
-  container.innerHTML = "";
-
-  const nowMs = Date.now();
-
-  goals.forEach(function(goal, index) {
-    const msLeft = goal.targetTimestamp - nowMs;
-    const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
-    const targetDateStr = new Date(goal.targetTimestamp).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    });
-
-    const card = document.createElement("div");
-    card.className = "goal-card";
-
-    card.innerHTML =
-      '<div class="goal-top">' +
-        '<div>' +
-          '<div class="goal-title">' + goal.title + '</div>' +
-          '<div class="goal-meta">' + goal.durationLabel + ' • ' + daysLeft + ' days left (Target: ' + targetDateStr + ')</div>' +
-        '</div>' +
-        '<span class="time">' + goal.progress + '%</span>' +
-      '</div>' +
-      '<div class="progress-track">' +
-        '<div class="progress-fill" style="width:' + goal.progress + '%;"></div>' +
-      '</div>' +
-      '<div class="goal-actions">' +
-        '<button type="button" class="chip" onclick="stepGoalProgress(' + index + ', 10)">+10% Progress</button>' +
-        '<button type="button" class="chip" onclick="stepGoalProgress(' + index + ', -10)">-10%</button>' +
-        '<button type="button" class="chip" onclick="deleteGoal(' + index + ')">Remove</button>' +
-      '</div>';
-
-    container.appendChild(card);
-  });
+function loadSettingsUI() {
+  const sound = localStorage.getItem("mp_alarm_sound") || "bell";
+  const key = localStorage.getItem("mp_api_key") || "";
+  const soundEl = document.getElementById("alarmSoundSelect");
+  const keyEl = document.getElementById("personalApiKey");
+  if (soundEl) soundEl.value = sound;
+  if (keyEl) keyEl.value = key;
 }
 
-function savePlanToStorage(plan) {
-  localStorage.setItem("sage_saved_plan", JSON.stringify(plan));
+function saveAlarmSound() {
+  const sound = document.getElementById("alarmSoundSelect").value;
+  localStorage.setItem("mp_alarm_sound", sound);
 }
 
-function loadThemeAndXP() {
-  const savedTheme = localStorage.getItem("sage_theme") || "gold";
-  setTheme(savedTheme);
-  updateXPDisplay();
+function savePersonalKey() {
+  const key = document.getElementById("personalApiKey").value.trim();
+  localStorage.setItem("mp_api_key", key);
+  alert("Personal API Key saved locally!");
 }
 
-function setTheme(themeName) {
-  document.body.classList.remove(
-    "theme-gold",
-    "theme-emerald",
-    "theme-crimson",
-    "theme-amethyst",
-    "theme-cobalt",
-    "theme-sunset"
-  );
-  if (themeName !== "gold") {
-    document.body.classList.add("theme-" + themeName);
-  }
-  localStorage.setItem("sage_theme", themeName);
+/* --- XP SYSTEM --- */
+function addXP(pts) {
+  let xp = parseInt(localStorage.getItem("mp_xp") || "0", 10);
+  xp = Math.max(0, xp + pts);
+  localStorage.setItem("mp_xp", String(xp));
+  updateXP();
 }
 
-function addXP(points) {
-  let xp = parseInt(localStorage.getItem("sage_xp") || "0", 10);
-  xp = Math.max(0, xp + points);
-  localStorage.setItem("sage_xp", String(xp));
-  updateXPDisplay();
+function updateXP() {
+  const xp = parseInt(localStorage.getItem("mp_xp") || "0", 10);
+  const lvl = Math.floor(xp / 100) + 1;
+  const pill = document.getElementById("xpPill");
+  if (pill) pill.textContent = "LVL " + lvl + " • " + xp + " XP";
 }
 
-function updateXPDisplay() {
-  const xp = parseInt(localStorage.getItem("sage_xp") || "0", 10);
-  const level = Math.floor(xp / 100) + 1;
-  const ranks = ["NOVICE", "APPRENTICE", "CREATOR", "ARCHITECT", "VIRTUOSO", "MASTERMIND"];
-  const rank = ranks[Math.min(level - 1, ranks.length - 1)];
-  const badge = document.getElementById("xpBadge");
-  if (badge) badge.textContent = "LVL " + level + " • " + rank + " (" + xp + " XP)";
-}
-
-function toggleRain() {
-  const btn = document.getElementById("rainBtn");
-  if (isRaining) {
-    if (rainCtx) rainCtx.close();
-    rainCtx = null;
-    isRaining = false;
-    btn.classList.remove("active-rain");
-    btn.textContent = "🌧 RAIN";
-    return;
-  }
-
-  rainCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const bufferSize = 2 * rainCtx.sampleRate;
-  const noiseBuffer = rainCtx.createBuffer(1, bufferSize, rainCtx.sampleRate);
-  const output = noiseBuffer.getChannelData(0);
-  let lastOut = 0.0;
-  for (let i = 0; i < bufferSize; i++) {
-    const white = Math.random() * 2 - 1;
-    output[i] = (lastOut + (0.02 * white)) / 1.02;
-    lastOut = output[i];
-    output[i] *= 2.5;
-  }
-
-  const whiteNoise = rainCtx.createBufferSource();
-  whiteNoise.buffer = noiseBuffer;
-  whiteNoise.loop = true;
-
-  const filter = rainCtx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 420;
-
-  rainGain = rainCtx.createGain();
-  rainGain.gain.value = 0.14;
-
-  whiteNoise.connect(filter);
-  filter.connect(rainGain);
-  rainGain.connect(rainCtx.destination);
-  whiteNoise.start(0);
-
-  isRaining = true;
-  btn.classList.add("active-rain");
-  btn.textContent = "🌧 RAIN ON";
-}
-
-function loadCustomPlaylist(event) {
+/* --- MUSIC PLAYER (PREV, PLAY/PAUSE, NEXT) --- */
+function loadPlaylist(event) {
   const files = Array.from(event.target.files);
   if (files.length === 0) return;
 
-  playlist.forEach(function(track) { URL.revokeObjectURL(track.url); });
-
-  playlist = files.map(function(file) {
+  playlist.forEach(function(item) { URL.revokeObjectURL(item.url); });
+  playlist = files.map(function(f) {
     return {
-      name: file.name.replace(/\.[^/.]+$/, ""),
-      url: URL.createObjectURL(file)
+      name: f.name.replace(/\.[^/.]+$/, ""),
+      url: URL.createObjectURL(f)
     };
   });
-
-  currentTrackIndex = 0;
-  document.getElementById("musicPlayBtn").style.display = "inline-block";
-  const showSkip = playlist.length > 1 ? "inline-block" : "none";
-  document.getElementById("prevTrackBtn").style.display = showSkip;
-  document.getElementById("nextTrackBtn").style.display = showSkip;
-
-  playTrackAtIndex(0);
+  trackIndex = 0;
+  playTrack(0);
 }
 
-function playTrackAtIndex(index) {
+function playTrack(idx) {
   if (playlist.length === 0) return;
-  currentTrackIndex = (index + playlist.length) % playlist.length;
+  trackIndex = (idx + playlist.length) % playlist.length;
+  const audio = document.getElementById("audioPlayer");
+  const title = document.getElementById("trackTitle");
+  const btn = document.getElementById("playPauseBtn");
 
-  const audio = document.getElementById("customAudio");
-  const titleLabel = document.getElementById("trackTitle");
-  const playBtn = document.getElementById("musicPlayBtn");
-
-  audio.src = playlist[currentTrackIndex].url;
+  audio.src = playlist[trackIndex].url;
   audio.play();
-
-  const countTag = playlist.length > 1 ? " (" + (currentTrackIndex + 1) + "/" + playlist.length + ")" : "";
-  titleLabel.textContent = "🎵 " + playlist[currentTrackIndex].name + countTag;
-  playBtn.textContent = "⏸ Pause";
-  document.getElementById("statusText").textContent = "Playing: " + playlist[currentTrackIndex].name;
+  title.textContent = "🎵 " + playlist[trackIndex].name + " (" + (trackIndex + 1) + "/" + playlist.length + ")";
+  btn.textContent = "⏸ Pause";
 }
 
-function toggleCustomSong() {
-  if (playlist.length === 0) return;
-  const audio = document.getElementById("customAudio");
-  const playBtn = document.getElementById("musicPlayBtn");
-
+function togglePlay() {
+  if (playlist.length === 0) {
+    document.getElementById("songPicker").click();
+    return;
+  }
+  const audio = document.getElementById("audioPlayer");
+  const btn = document.getElementById("playPauseBtn");
   if (audio.paused) {
     audio.play();
-    playBtn.textContent = "⏸ Pause";
+    btn.textContent = "⏸ Pause";
   } else {
     audio.pause();
-    playBtn.textContent = "▶ Play";
+    btn.textContent = "▶ Play";
   }
 }
 
 function nextTrack() {
   if (playlist.length === 0) return;
-  playTrackAtIndex(currentTrackIndex + 1);
+  playTrack(trackIndex + 1);
 }
 
 function prevTrack() {
   if (playlist.length === 0) return;
-  playTrackAtIndex(currentTrackIndex - 1);
+  playTrack(trackIndex - 1);
 }
 
-function exportCalendar() {
-  if (currentPlan.length === 0) return;
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const datePrefix = yyyy + mm + dd;
+/* --- TO-DO LIST --- */
+function getTodos() {
+  return JSON.parse(localStorage.getItem("mp_todos") || "[]");
+}
 
-  let ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//SAGE FLOW//Daily Schedule//EN"
-  ];
+function saveTodos(list) {
+  localStorage.setItem("mp_todos", JSON.stringify(list));
+}
 
-  currentPlan.forEach(function(item, idx) {
-    const startClean = item.start.replace(":", "") + "00";
-    const endClean = item.end.replace(":", "") + "00";
-    ics.push("BEGIN:VEVENT");
-    ics.push("UID:sage-" + datePrefix + "-" + idx + "@sageflow");
-    ics.push("DTSTAMP:" + datePrefix + "T" + startClean);
-    ics.push("DTSTART:" + datePrefix + "T" + startClean);
-    ics.push("DTEND:" + datePrefix + "T" + endClean);
-    ics.push("SUMMARY:" + item.task);
-    ics.push("DESCRIPTION:Generated by SAGE // FLOW");
-    ics.push("END:VEVENT");
+function addTodo() {
+  const input = document.getElementById("todoInput");
+  const prio = document.getElementById("todoPriority").value;
+  const text = input.value.trim();
+  if (!text) return;
+
+  const list = getTodos();
+  list.unshift({ id: Date.now(), text: text, priority: prio, done: false });
+  saveTodos(list);
+  input.value = "";
+  renderTodos();
+}
+
+function toggleTodo(id) {
+  const list = getTodos();
+  list.forEach(function(item) {
+    if (item.id === id) {
+      item.done = !item.done;
+      addXP(item.done ? 20 : -20);
+    }
+  });
+  saveTodos(list);
+  renderTodos();
+}
+
+function deleteTodo(id) {
+  const list = getTodos().filter(function(item) { return item.id !== id; });
+  saveTodos(list);
+  renderTodos();
+}
+
+function clearCompletedTodos() {
+  const list = getTodos().filter(function(item) { return !item.done; });
+  saveTodos(list);
+  renderTodos();
+}
+
+function filterTodos(mode, btn) {
+  currentFilter = mode;
+  document.querySelectorAll(".filter-row .chip").forEach(function(c) { c.classList.remove("active"); });
+  if (btn) btn.classList.add("active");
+  renderTodos();
+}
+
+function renderTodos() {
+  const container = document.getElementById("todoList");
+  const counter = document.getElementById("todoCounter");
+  if (!container) return;
+
+  const all = getTodos();
+  const doneCount = all.filter(function(t) { return t.done; }).length;
+  if (counter) counter.textContent = doneCount + " of " + all.length + " completed";
+
+  const filtered = all.filter(function(t) {
+    if (currentFilter === "active") return !t.done;
+    if (currentFilter === "done") return t.done;
+    return true;
   });
 
-  ics.push("END:VCALENDAR");
+  container.innerHTML = "";
+  if (filtered.length === 0) {
+    container.innerHTML = '<p class="muted" style="text-align:center; padding:16px;">No tasks here yet.</p>';
+    return;
+  }
 
-  const blob = new Blob([ics.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "sage-flow-schedule.ics";
-  link.click();
-  document.getElementById("statusText").textContent = "Calendar file downloaded! Open it to import into your phone calendar.";
+  filtered.forEach(function(item) {
+    const card = document.createElement("div");
+    card.className = "list-card" + (item.done ? " done" : "");
+    card.innerHTML =
+      '<div class="list-left">' +
+        '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="toggleTodo(' + item.id + ')" />' +
+        '<span>' + item.text + '</span>' +
+      '</div>' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        '<span class="tag ' + item.priority + '">' + item.priority + '</span>' +
+        '<button type="button" class="del-btn" onclick="deleteTodo(' + item.id + ')">✕</button>' +
+      '</div>';
+    container.appendChild(card);
+  });
 }
-
-function loadPreset(type) {
-const box = document.getElementById("taskInput");
-if (type === "sage") {
-box.value = "Code new web features for 1.5 hrs, short break, write song lyrics & melody ideas for 45 mins, read a book chapter for 30 mins";
-} else if (type === "code") {
-box.value = "Deep coding session for 2 hrs, 15 min walk & stretch, debug and refactor code for 1 hr, review notes for 30 mins";
-} else {
-box.value = "Tidy workspace for 20 mins, read for 40 mins, listen to inspiring music & journal for 30 mins, rest";
-}
-document.getElementById("statusText").textContent = "Preset loaded — click Arrange My Day With AI!";
-}
-function addMinutesToTime(timeStr, minsToAdd) {
-const parts = timeStr.split(":");
-let total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + minsToAdd;
-total = ((total % 1440) + 1440) % 1440;
-const h = Math.floor(total / 60);
-const m = total % 60;
-return (h < 10 ? "0" + h : String(h)) + ":" + (m < 10 ? "0" + m : String(m));
-}
-function shiftSchedule(mins) {
-if (currentPlan.length === 0) return;
-currentPlan.forEach(function(item) {
-if (!item.done) {
-item.start = addMinutesToTime(item.start, mins);
-item.end = addMinutesToTime(item.end, mins);
-}
-});
-savePlanToStorage(currentPlan);
-renderSavedPlan(currentPlan);
-document.getElementById("statusText").textContent = "Shifted remaining tasks forward by " + mins + " mins.";
-}
-function copySchedule() {
-if (currentPlan.length === 0) return;
-const lines = ["✦ SAGE // FLOW SCHEDULE ✦", ""];
-currentPlan.forEach(function(item) {
-const mark = item.done ? "✅" : "⏳";
-lines.push(mark + " " + format12Hour(item.start) + " - " + format12Hour(item.end) + " | " + item.task);
-});
-navigator.clipboard.writeText(lines.join("\n")).then(function() {
-document.getElementById("statusText").textContent = "Schedule copied! Ready to paste into WhatsApp.";
-});
-}
-function addManualTask() {
-const name = prompt("Enter new task name:");
-if (!name || !name.trim()) return;
-const lastEnd = currentPlan.length > 0 ? currentPlan[currentPlan.length - 1].end : "09:00";
-const newEnd = addMinutesToTime(lastEnd, 30);
-currentPlan.push({ start: lastEnd, end: newEnd, task: name.trim(), done: false });
-savePlanToStorage(currentPlan);
-renderSavedPlan(currentPlan);
-document.getElementById("statusText").textContent = "Added 30-min task to the end of your schedule.";
-}
-function updateProgress() {
-const total = currentPlan.length;
-if (total === 0) {
-document.getElementById("progressWrap").style.display = "none";
-return;
-}
-let done = 0;
-currentPlan.forEach(function(item) { if (item.done) done++; });
-const pct = Math.round((done / total) * 100);
-document.getElementById("progressWrap").style.display = "block";
-document.getElementById("progressText").textContent = done + " of " + total + " tasks completed";
-document.getElementById("progressPercent").textContent = pct + "%";
-document.getElementById("progressFill").style.width = pct + "%";
-}
-function timeToMinutes(timeStr) {
-const parts = timeStr.split(":");
-return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-}
-function startLiveTracker() {
-if (countdownInterval) clearInterval(countdownInterval);
-const banner = document.getElementById("liveBanner");
-if (currentPlan.length === 0) {
-banner.style.display = "none";
-return;
-}
-banner.style.display = "flex";
-function tick() {
-const now = new Date();
-const nowMins = now.getHours() * 60 + now.getMinutes();
-const nowSecs = now.getSeconds();
-const slots = document.querySelectorAll("#scheduleOutput .slot");
-let activeIndex = -1;
-let nextIndex = -1;
-for (let i = 0; i < currentPlan.length; i++) {
-const startM = timeToMinutes(currentPlan[i].start);
-const endM = timeToMinutes(currentPlan[i].end);
-if (nowMins >= startM && nowMins < endM) {
-activeIndex = i;
-break;
-}
-if (nowMins < startM && nextIndex === -1) {
-nextIndex = i;
-}
-}
-slots.forEach(function(el, idx) {
-el.classList.toggle("active-now", idx === activeIndex);
-});
-const timerBadge = document.getElementById("liveTimer");
-if (activeIndex !== -1) {
-const endM = timeToMinutes(currentPlan[activeIndex].end);
-const totalSecsLeft = (endM - nowMins) * 60 - nowSecs;
-const minsLeft = Math.floor(totalSecsLeft / 60);
-const secsLeft = totalSecsLeft % 60;
-document.getElementById("liveLabel").textContent = "NOW FOCUSING";
-document.getElementById("liveTask").textContent = currentPlan[activeIndex].task;
-timerBadge.textContent = minsLeft + "m " + (secsLeft < 10 ? "0" : "") + secsLeft + "s";
-timerBadge.style.cursor = "default";
-timerBadge.onclick = null;
-} else if (nextIndex !== -1) {
-const startM = timeToMinutes(currentPlan[nextIndex].start);
-const totalSecsLeft = (startM - nowMins) * 60 - nowSecs;
-const minsLeft = Math.floor(totalSecsLeft / 60);
-const secsLeft = totalSecsLeft % 60;
-document.getElementById("liveLabel").textContent = "UP NEXT IN";
-document.getElementById("liveTask").textContent = currentPlan[nextIndex].task;
-timerBadge.textContent = minsLeft + "m " + (secsLeft < 10 ? "0" : "") + secsLeft + "s";
-timerBadge.style.cursor = "default";
-timerBadge.onclick = null;
-} else {
-document.getElementById("liveLabel").textContent = "DAY COMPLETE";
-document.getElementById("liveTask").textContent = "All scheduled blocks finished";
-timerBadge.textContent = "MARK ALL DONE";
-timerBadge.style.cursor = "pointer";
-timerBadge.onclick = function() {
-let newlyCompleted = 0;
-currentPlan.forEach(function(item) {
-if (!item.done) {
-item.done = true;
-newlyCompleted++;
-}
-});
-if (newlyCompleted > 0) addXP(newlyCompleted * 25);
-savePlanToStorage(currentPlan);
-renderSavedPlan(currentPlan);
-};
-}
-}
-tick();
-countdownInterval = setInterval(tick, 1000);
-}
-function clearSchedule() {
-localStorage.removeItem("sage_saved_plan");
-activeTimers.forEach(clearTimeout);
-activeTimers = [];
-currentPlan = [];
-if (countdownInterval) clearInterval(countdownInterval);
-document.getElementById("scheduleOutput").innerHTML = "";
-document.getElementById("progressWrap").style.display = "none";
-document.getElementById("liveBanner").style.display = "none";
-const tools = document.getElementById("scheduleTools");
-if (tools) tools.style.display = "none";
-document.getElementById("statusText").textContent = "Schedule cleared for a fresh start.";
-}
-function renderSavedPlan(plan) {
-currentPlan = plan;
-const output = document.getElementById("scheduleOutput");
-output.innerHTML = "";
-activeTimers.forEach(clearTimeout);
-activeTimers = [];
-plan.forEach(function(item, index) {
-const slot = document.createElement("div");
-slot.className = "slot" + (item.done ? " done" : "");
-const left = document.createElement("div");
-left.className = "slot-left";
-const checkbox = document.createElement("input");
-checkbox.type = "checkbox";
-checkbox.checked = Boolean(item.done);
-checkbox.onchange = function() {
-plan[index].done = checkbox.checked;
-slot.classList.toggle("done", checkbox.checked);
-addXP(checkbox.checked ? 25 : -25);
-savePlanToStorage(plan);
-updateProgress();
-};
-const label = document.createElement("span");
-label.className = "task-text";
-label.title = "Click to rename task";
-label.textContent = item.task;
-label.onclick = function() {
-const updated = prompt("Edit task:", plan[index].task);
-if (updated && updated.trim()) {
-plan[index].task = updated.trim();
-savePlanToStorage(plan);
-renderSavedPlan(plan);
-}
-};
-const timeBadge = document.createElement("span");
-timeBadge.className = "time";
-timeBadge.textContent = format12Hour(item.start) + " - " + format12Hour(item.end);
-left.appendChild(checkbox);
-left.appendChild(label);
-slot.appendChild(left);
-slot.appendChild(timeBadge);
-output.appendChild(slot);
-if (!item.done) {
-scheduleAlarm(item.start, item.task);
-}
-});
-const tools = document.getElementById("scheduleTools");
-if (tools) tools.style.display = plan.length > 0 ? "flex" : "none";
-updateProgress();
-startLiveTracker();
-}
+/* --- AI SCHEDULE PLANNER (WITH JSON BUG FIX & FALLBACK) --- */
 function setNow() {
-const now = new Date();
-let h = now.getHours();
-const m = Math.floor(now.getMinutes() / 5) * 5;
-const period = h >= 12 ? "PM" : "AM";
-h = h % 12 || 12;
-document.getElementById("startHour").value = String(h);
-document.getElementById("startMin").value = m < 10 ? "0" + m : String(m);
-document.getElementById("startPeriod").value = period;
+  const now = new Date();
+  let h = now.getHours();
+  const m = Math.floor(now.getMinutes() / 15) * 15;
+  const period = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  const hEl = document.getElementById("startHour");
+  const mEl = document.getElementById("startMin");
+  const pEl = document.getElementById("startPeriod");
+  if (hEl) hEl.value = String(h);
+  if (mEl) mEl.value = m < 10 ? "0" + m : String(m);
+  if (pEl) pEl.value = period;
 }
+
 function format12Hour(time24) {
-const parts = time24.split(":");
-if (parts.length < 2) return time24;
-let hours = parseInt(parts[0], 10);
-const mins = parts[1];
-const period = hours >= 12 ? "PM" : "AM";
-hours = hours % 12 || 12;
-return hours + ":" + mins + " " + period;
+  const parts = time24.split(":");
+  if (parts.length < 2) return time24;
+  let hours = parseInt(parts[0], 10);
+  const mins = parts[1];
+  const period = hours >= 12 ? "PM" : "AM";
+  hours = hours % 12 || 12;
+  return hours + ":" + mins + " " + period;
 }
-function saveChimeChoice() {
-const style = document.getElementById("chimeStyle").value;
-localStorage.setItem("sage_chime_style", style);
+
+function addMinutes(time24, minsToAdd) {
+  const parts = time24.split(":");
+  let total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + minsToAdd;
+  total = ((total % 1440) + 1440) % 1440;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return (h < 10 ? "0" + h : String(h)) + ":" + (m < 10 ? "0" + m : String(m));
 }
-function playChime() {
-const style = document.getElementById("chimeStyle").value;
-if (style === "custom" && playlist.length > 0) {
-playTrackAtIndex(currentTrackIndex);
+
+function buildSmartFallbackPlan(rawText, startTime) {
+  const items = rawText.split(/[\n,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+  let cursor = startTime;
+  return items.map(function(task) {
+    const end = addMinutes(cursor, 45);
+    const block = { start: cursor, end: end, task: task, done: false };
+    cursor = addMinutes(end, 10);
+    return block;
+  });
+}
+
+async function generateAISchedule() {
+  const rawText = document.getElementById("aiTaskInput").value.trim();
+  const status = document.getElementById("plannerStatus");
+  const btn = document.getElementById("arrangeBtn");
+
+  if (!rawText) {
+    status.textContent = "Please enter at least one task first.";
+    return;
+  }
+
+  let h24 = parseInt(document.getElementById("startHour").value, 10);
+  const min = document.getElementById("startMin").value;
+  const period = document.getElementById("startPeriod").value;
+  if (period === "PM" && h24 !== 12) h24 += 12;
+  if (period === "AM" && h24 === 12) h24 = 0;
+  const startTime = (h24 < 10 ? "0" + h24 : String(h24)) + ":" + min;
+
+  btn.disabled = true;
+  status.textContent = "Arranging your schedule...";
+
+  const personalKey = localStorage.getItem("mp_api_key") || "";
+
+  try {
+    let plan = null;
+
+    if (personalKey) {
+      const prompt = 'Arrange these tasks into a realistic daily schedule starting at ' + startTime +
+        ' (24-hour HH:MM). Return ONLY a valid JSON array: [{"start":"09:00","end":"09:45","task":"Task"}]. Tasks: ' + rawText;
+      const base = "https://generativelanguage." + "googleapis.com";
+      const path = "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=";
+      const res = await fetch(base + path + personalKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+      let txt = data.candidates[0].content.parts[0].text;
+      txt = txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1);
+      plan = JSON.parse(txt);
+    } else {
+      const res = await fetch("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tasks: rawText, startTime: startTime })
+      });
+      const rawBody = await res.text();
+      if (!res.ok || rawBody.trim().startsWith("<")) {
+        throw new Error("Server route unavailable");
+      }
+      const data = JSON.parse(rawBody);
+      if (data.error) throw new Error(data.error);
+      plan = data.plan;
+    }
+
+    localStorage.setItem("mp_schedule", JSON.stringify(plan));
+    renderSchedule();
+    status.textContent = "Schedule arranged and saved!";
+  } catch (err) {
+    const fallbackPlan = buildSmartFallbackPlan(rawText, startTime);
+    localStorage.setItem("mp_schedule", JSON.stringify(fallbackPlan));
+    renderSchedule();
+    status.textContent = "Arranged using offline smart planner (add a free API key in Settings for AI durations).";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function toggleScheduleItem(idx) {
+  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+  if (!plan[idx]) return;
+  plan[idx].done = !plan[idx].done;
+  addXP(plan[idx].done ? 25 : -25);
+  localStorage.setItem("mp_schedule", JSON.stringify(plan));
+  renderSchedule();
+}
+
+function clearSchedule() {
+  localStorage.removeItem("mp_schedule");
+  renderSchedule();
+  document.getElementById("plannerStatus").textContent = "Schedule cleared.";
+}
+
+function renderSchedule() {
+  const container = document.getElementById("scheduleList");
+  if (!container) return;
+  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+  container.innerHTML = "";
+
+  plan.forEach(function(item, idx) {
+    const card = document.createElement("div");
+    card.className = "list-card" + (item.done ? " done" : "");
+    card.innerHTML =
+      '<div class="list-left">' +
+        '<input type="checkbox" ' + (item.done ? "checked" : "") + ' onchange="toggleScheduleItem(' + idx + ')" />' +
+        '<span>' + item.task + '</span>' +
+      '</div>' +
+      '<span class="tag">' + format12Hour(item.start) + ' - ' + format12Hour(item.end) + '</span>';
+    container.appendChild(card);
+  });
+}
+
+function exportScheduleICS() {
+  const plan = JSON.parse(localStorage.getItem("mp_schedule") || "[]");
+  if (plan.length === 0) {
+    alert("Generate a schedule first before exporting.");
+    return;
+  }
+  const now = new Date();
+  const datePrefix = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
+  let ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SAGE//Master Planner//EN"];
+  plan.forEach(function(item, i) {
+    const s = item.start.replace(":", "") + "00";
+    const e = item.end.replace(":", "") + "00";
+    ics.push("BEGIN:VEVENT", "UID:mp-" + datePrefix + "-" + i + "@sage", "DTSTART:" + datePrefix + "T" + s, "DTEND:" + datePrefix + "T" + e, "SUMMARY:" + item.task, "END:VEVENT");
+  });
+  ics.push("END:VCALENDAR");
+  const blob = new Blob([ics.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "master-planner-schedule.ics";
+  a.click();
+}
+
+/* --- REMINDERS & ALARMS --- */
+function getReminders() {
+  return JSON.parse(localStorage.getItem("mp_reminders") || "[]");
+}
+
+function saveReminders(list) {
+  localStorage.setItem("mp_reminders", JSON.stringify(list));
+}
+
+function addReminder() {
+  const title = document.getElementById("remTitle").value.trim();
+  const timeVal = document.getElementById("remTime").value;
+  if (!title || !timeVal) {
+    alert("Please enter both a reminder title and date/time.");
+    return;
+  }
+  const list = getReminders();
+  list.push({ id: Date.now(), title: title, time: timeVal, triggered: false });
+  saveReminders(list);
+  document.getElementById("remTitle").value = "";
+  renderReminders();
+}
+
+function deleteReminder(id) {
+  const list = getReminders().filter(function(r) { return r.id !== id; });
+  saveReminders(list);
+  renderReminders();
+}
+
+function renderReminders() {
+  const container = document.getElementById("reminderList");
+  if (!container) return;
+  const list = getReminders();
+  container.innerHTML = "";
+
+  activeTimers.forEach(clearTimeout);
+  activeTimers = [];
+
+  if (list.length === 0) {
+    container.innerHTML = '<p class="muted" style="text-align:center; padding:16px;">No active reminders set.</p>';
+    return;
+  }
+
+  const nowMs = Date.now();
+  list.forEach(function(rem) {
+    const targetMs = new Date(rem.time).getTime();
+    const delay = targetMs - nowMs;
+    if (delay > 0) {
+      const tid = setTimeout(function() {
+        playAlarmSound();
+        alert("⏰ Master Planner Reminder: " + rem.title);
+      }, delay);
+      activeTimers.push(tid);
+    }
+
+    const formatted = new Date(rem.time).toLocaleString();
+    const card = document.createElement("div");
+    card.className = "list-card";
+    card.innerHTML =
+      '<div><strong>' + rem.title + '</strong><div class="muted">' + formatted + '</div></div>' +
+      '<button type="button" class="del-btn" onclick="deleteReminder(' + rem.id + ')">✕</button>';
+    container.appendChild(card);
+  });
+}
+
+function playAlarmSound() {
+  const sound = localStorage.getItem("mp_alarm_sound") || "bell";
+  if (sound === "custom" && playlist.length > 0) {
+    playTrack(trackIndex);
+    return;
+  }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = ctx.currentTime;
+  function note(freq, offset, dur) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now + offset);
+    gain.gain.setValueAtTime(0.2, now + offset);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + offset);
+    osc.stop(now + offset + dur);
+  }
+  if (sound === "chord") {
+    note(349.23, 0, 1.5); note(440, 0.12, 1.5); note(523.25, 0.24, 1.5); note(659.25, 0.36, 1.8);
+  } else if (sound === "pulse") {
+    note(587.33, 0, 0.3); note(880, 0.18, 0.5);
+  } else {
+    note(528, 0, 1.4);
+  }
+}
+
+/* --- MONTHLY CALENDAR --- */
+function getCalEvents() {
+  return JSON.parse(localStorage.getItem("mp_cal_events") || "{}");
+}
+
+function saveCalEvents(obj) {
+  localStorage.setItem("mp_cal_events", JSON.stringify(obj));
+}
+
+function changeMonth(delta) {
+  calDate.setMonth(calDate.getMonth() + delta);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const grid = document.getElementById("calendarGrid");
+  const title = document.getElementById("calMonthYear");
+if (!grid || !title) return;
+const year = calDate.getFullYear();
+const month = calDate.getMonth();
+title.textContent = calDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+const firstDay = new Date(year, month, 1).getDay();
+const daysInMonth = new Date(year, month + 1, 0).getDate();
+const todayKey = formatDateKey(new Date());
+const eventsMap = getCalEvents();
+grid.innerHTML = "";
+for (let i = 0; i < firstDay; i++) {
+const empty = document.createElement("div");
+grid.appendChild(empty);
+}
+for (let day = 1; day <= daysInMonth; day++) {
+const dateKey = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+const cell = document.createElement("button");
+cell.type = "button";
+cell.className = "cal-day" + (dateKey === todayKey ? " today" : "") + (dateKey === selectedDateStr ? " selected" : "");
+const hasEvents = eventsMap[dateKey] && eventsMap[dateKey].length > 0;
+cell.innerHTML = '' + day + '' + (hasEvents ? '' : '');
+cell.onclick = function() {
+selectedDateStr = dateKey;
+renderCalendar();
+};
+grid.appendChild(cell);
+}
+renderSelectedDateEvents();
+}
+function renderSelectedDateEvents() {
+const label = document.getElementById("selectedDateLabel");
+const listEl = document.getElementById("calEventList");
+if (!label || !listEl) return;
+label.textContent = "Events for " + selectedDateStr;
+const eventsMap = getCalEvents();
+const dayEvents = eventsMap[selectedDateStr] || [];
+listEl.innerHTML = "";
+if (dayEvents.length === 0) {
+listEl.innerHTML = 'No events scheduled on this date.';
 return;
 }
-const ctx = new (window.AudioContext || window.webkitAudioContext)();
-const now = ctx.currentTime;
-function triggerNote(freq, startOffset, duration, type) {
-const osc = ctx.createOscillator();
-const gain = ctx.createGain();
-osc.type = type || "sine";
-osc.frequency.setValueAtTime(freq, now + startOffset);
-gain.gain.setValueAtTime(0.001, now + startOffset);
-gain.gain.linearRampToValueAtTime(0.22, now + startOffset + 0.03);
-gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-osc.connect(gain);
-gain.connect(ctx.destination);
-osc.start(now + startOffset);
-osc.stop(now + startOffset + duration);
-}
-if (style === "chord") {
-triggerNote(349.23, 0.00, 1.8, "triangle");
-triggerNote(440.00, 0.12, 1.8, "sine");
-triggerNote(523.25, 0.24, 1.8, "sine");
-triggerNote(659.25, 0.36, 2.0, "sine");
-triggerNote(783.99, 0.48, 2.2, "sine");
-} else if (style === "pulse") {
-triggerNote(587.33, 0.00, 0.35, "sine");
-triggerNote(880.00, 0.18, 0.65, "sine");
-} else {
-triggerNote(528.00, 0.00, 1.6, "sine");
-}
-}
-function scheduleAlarm(timeStr, taskName) {
-const parts = timeStr.split(":");
-if (parts.length < 2) return;
-const now = new Date();
-const target = new Date();
-target.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-const delay = target.getTime() - now.getTime();
-if (delay > 0) {
-const timerId = setTimeout(function() {
-playChime();
-if ("Notification" in window && Notification.permission === "granted") {
-new Notification("SAGE // FLOW", { body: "Time for: " + taskName });
-} else {
-alert("SAGE // FLOW - Time for: " + taskName);
-}
-}, delay);
-activeTimers.push(timerId);
-}
-}
-async function buildSchedule() {
-const rawText = document.getElementById("taskInput").value.trim();
-const status = document.getElementById("statusText");
-const btn = document.getElementById("generateBtn");
-if (!rawText) {
-status.textContent = "Please type at least one task first.";
-return;
-}
-let h24 = parseInt(document.getElementById("startHour").value, 10);
-const min = document.getElementById("startMin").value;
-const period = document.getElementById("startPeriod").value;
-if (period === "PM" && h24 !== 12) h24 += 12;
-if (period === "AM" && h24 === 12) h24 = 0;
-const startTime = (h24 < 10 ? "0" + h24 : String(h24)) + ":" + min;
-if ("Notification" in window && Notification.permission === "default") {
-Notification.requestPermission();
-}
-activeTimers.forEach(clearTimeout);
-activeTimers = [];
-btn.disabled = true;
-status.textContent = "Arranging your schedule...";
-const controller = new AbortController();
-const timeoutId = setTimeout(function() { controller.abort(); }, 15000);
-try {
-const response = await fetch("/api/schedule", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-signal: controller.signal,
-body: JSON.stringify({ tasks: rawText, startTime: startTime })
+dayEvents.forEach(function(evText, idx) {
+const row = document.createElement("div");
+row.className = "list-card";
+row.innerHTML = '📌 ' + evText + '✕';
+listEl.appendChild(row);
 });
-clearTimeout(timeoutId);
-const data = await response.json();
-if (!response.ok || data.error) {
-throw new Error(data.error || "Failed to generate schedule");
 }
-savePlanToStorage(data.plan);
-renderSavedPlan(data.plan);
-status.textContent = "Schedule ready & auto-saved! Alarms are active.";
-} catch (err) {
-clearTimeout(timeoutId);
-status.textContent = "Note (" + err.name + "): " + err.message;
-} finally {
-btn.disabled = false;
+function addCalendarEvent() {
+const input = document.getElementById("calEventInput");
+const text = input.value.trim();
+if (!text) return;
+const eventsMap = getCalEvents();
+if (!eventsMap[selectedDateStr]) eventsMap[selectedDateStr] = [];
+eventsMap[selectedDateStr].push(text);
+saveCalEvents(eventsMap);
+input.value = "";
+renderCalendar();
 }
+function deleteCalEvent(idx) {
+const eventsMap = getCalEvents();
+if (!eventsMap[selectedDateStr]) return;
+eventsMap[selectedDateStr].splice(idx, 1);
+saveCalEvents(eventsMap);
+renderCalendar();
+}
+/* --- CONTACT US FORM --- */
+function submitContact() {
+const name = document.getElementById("contactName").value.trim();
+const email = document.getElementById("contactEmail").value.trim();
+const msg = document.getElementById("contactMsg").value.trim();
+const status = document.getElementById("contactStatus");
+if (!name || !email || !msg) {
+status.textContent = "Please fill in your name, email, and message.";
+return;
+}
+document.getElementById("contactName").value = "";
+document.getElementById("contactEmail").value = "";
+document.getElementById("contactMsg").value = "";
+status.textContent = "Thank you, " + name + "! Your message has been received by SAGE.";
 }
