@@ -329,7 +329,7 @@ function renderTodos() {
 function setNow() {
   const now = new Date();
   let h = now.getHours();
-  const m = Math.floor(now.getMinutes() / 15) * 15;
+  const m = now.getMinutes();
   const period = h >= 12 ? "PM" : "AM";
   h = h % 12 || 12;
   if (document.getElementById("startHour")) document.getElementById("startHour").value = String(h);
@@ -583,8 +583,8 @@ function renderReminders() {
           }
           if ("Notification" in window && Notification.permission === "granted") {
             new Notification("⏰ " + cp.label, { body: rem.title });
-          } else if (cp.offset === 0) {
-            alert("⏰ DUE NOW: " + rem.title);
+                    } else if (cp.offset === 0) {
+            startContinuousAlarm("⏰ DUE NOW: " + rem.title, rem.sound || "bell");
           }
         }, triggerDelay);
         activeTimers.push(tid);
@@ -600,6 +600,59 @@ function renderReminders() {
     container.appendChild(card);
   });
 }
+let alarmLoopInterval = null;
+let currentRingingInfo = null;
+
+function startContinuousAlarm(title, soundType) {
+  stopAlarm(); // Clear any previous alarm first
+  currentRingingInfo = { title: title, sound: soundType || "bell" };
+
+  const modal = document.getElementById("ringingModal");
+  const titleEl = document.getElementById("ringingTitle");
+  const subEl = document.getElementById("ringingSub");
+  if (modal && titleEl && subEl) {
+    titleEl.textContent = title;
+    subEl.textContent = "Tap Stop to dismiss or Snooze for 5 minutes";
+    modal.style.display = "flex";
+  }
+
+  // If user chose their own saved song, play it on loop until stopped
+  if (soundType === "custom" && playlist.length > 0) {
+    const audio = document.getElementById("audioPlayer");
+    audio.loop = true;
+    playTrack(trackIndex);
+    return;
+  }
+
+  // Otherwise loop the synthesized alarm melody every 2.2 seconds until stopped
+  playSoundByType(soundType);
+  alarmLoopInterval = setInterval(function() {
+    playSoundByType(soundType);
+  }, 2200);
+}
+
+function stopAlarm() {
+  if (alarmLoopInterval) {
+    clearInterval(alarmLoopInterval);
+    alarmLoopInterval = null;
+  }
+  const audio = document.getElementById("audioPlayer");
+  if (audio) {
+    audio.loop = false;
+    audio.pause();
+  }
+  const modal = document.getElementById("ringingModal");
+  if (modal) modal.style.display = "none";
+}
+
+function snoozeAlarm() {
+  const info = currentRingingInfo;
+  stopAlarm();
+  if (!info) return;
+  setTimeout(function() {
+    startContinuousAlarm("💤 Snoozed: " + info.title, info.sound);
+  }, 5 * 60 * 1000);
+}
 
 function playSoundByType(sound) {
   if (sound === "custom" && playlist.length > 0) {
@@ -608,25 +661,48 @@ function playSoundByType(sound) {
   }
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const now = ctx.currentTime;
-  function note(freq, offset, dur) {
+
+  function note(freq, offset, dur, type) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    osc.type = type || "sine";
     osc.frequency.setValueAtTime(freq, now + offset);
-    gain.gain.setValueAtTime(0.22, now + offset);
+    gain.gain.setValueAtTime(0.001, now + offset);
+    gain.gain.linearRampToValueAtTime(0.25, now + offset + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now + offset);
     osc.stop(now + offset + dur);
   }
-  if (sound === "chord") {
-    note(349.23, 0, 1.4); note(440, 0.12, 1.4); note(523.25, 0.24, 1.4); note(659.25, 0.36, 1.6);
+
+  if (sound === "tiktok") {
+    // Bouncy viral TikTok / Marimba wake-up melody
+    const melody = [
+      [523.25, 0.00], [659.25, 0.16], [783.99, 0.32], [1046.50, 0.48],
+      [783.99, 0.68], [1046.50, 0.86], [880.00, 1.08], [783.99, 1.26],
+      [659.25, 1.44], [523.25, 1.62]
+    ];
+    melody.forEach(function(pair) {
+      note(pair[0], pair[1], 0.24, "triangle");
+    });
+  } else if (sound === "chord") {
+    note(349.23, 0.00, 1.5, "triangle");
+    note(440.00, 0.14, 1.5, "sine");
+    note(523.25, 0.28, 1.5, "sine");
+    note(659.25, 0.42, 1.7, "sine");
   } else if (sound === "pulse") {
-    note(660, 0, 0.25); note(880, 0.15, 0.45);
+    note(784.00, 0.00, 0.22, "square");
+    note(987.77, 0.22, 0.22, "square");
+    note(784.00, 0.44, 0.22, "square");
+    note(987.77, 0.66, 0.35, "square");
   } else {
-    note(528, 0, 1.2);
+    // Extended Golden Bell
+    note(528.00, 0.00, 1.8, "sine");
+    note(1056.00, 0.10, 1.4, "sine");
   }
 }
+In renderReminders(), when cp.offset === 0 (exact due time), call startContinuousAlarm("⏰ DUE NOW: " + rem.title, rem.sound || "bell"); instead of alert(...)—and do the same inside addCalendarEvent() when a calendar event's time arrives!In renderReminders(), when cp.offset === 0 (exact due time), call startContinuousAlarm("⏰ DUE NOW: " + rem.title, rem.sound || "bell"); instead of alert(...)—and do the same inside addCalendarEvent() when a calendar event's time arrives!
 
 function playAlarmSound() {
   playSoundByType(localStorage.getItem("mp_alarm_sound") || "bell");
@@ -731,10 +807,9 @@ function addCalendarEvent() {
 const targetMs = new Date(selectedDateStr + "T" + timeVal).getTime();
 const delay = targetMs - Date.now();
 if (delay > 0) {
-setTimeout(function() {
-playSoundByType(localStorage.getItem("mp_alarm_sound") || "bell");
-alert("📅 Calendar Event: " + text);
-}, delay);
+      setTimeout(function() {
+        startContinuousAlarm("📅 Calendar Event: " + text, localStorage.getItem("mp_alarm_sound") || "bell");
+      }, delay);
 }
 }
 input.value = "";
