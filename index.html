@@ -6,9 +6,12 @@
   <title>Master Planner — by SAGE</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#090d16" />
 </head>
 <body>
+  <!-- LEVEL UP CELEBRATION MODAL -->
+  <div id="levelUpToast" class="levelup-toast" style="display:none;"></div>
+
   <div class="app-shell">
     <!-- TOP HEADER WITH MASTER PLANNER LOGO -->
     <header class="topbar">
@@ -43,29 +46,36 @@
       <button type="button" class="nav-btn" data-page="contact" onclick="showPage('contact')">Contact Us</button>
     </nav>
 
-    <!-- GLOBAL MUSIC PLAYER BAR -->
+    <!-- GLOBAL MUSIC PLAYER BAR (Saves songs permanently in browser storage) -->
     <div class="music-bar">
       <div class="music-info">
-        <span id="trackTitle">🎵 Focus Music: No songs loaded</span>
+        <span id="trackTitle">🎵 Focus Music: No songs saved yet</span>
       </div>
       <div class="music-controls">
         <label class="btn-sm" style="cursor:pointer;">
-          📂 Pick Songs
+          📂 Save Songs
           <input type="file" id="songPicker" accept="audio/*" multiple onchange="loadPlaylist(event)" style="display:none;" />
         </label>
-        <button type="button" id="prevBtn" class="btn-sm" onclick="prevTrack()" title="Previous Song">⏮ Prev</button>
+        <button type="button" id="prevBtn" class="btn-sm" onclick="prevTrack()" title="Previous">⏮ Prev</button>
         <button type="button" id="playPauseBtn" class="btn-sm" onclick="togglePlay()">▶ Play</button>
-        <button type="button" id="nextBtn" class="btn-sm" onclick="nextTrack()" title="Next Song">Next ⏭</button>
+        <button type="button" id="nextBtn" class="btn-sm" onclick="nextTrack()" title="Next">Next ⏭</button>
       </div>
       <audio id="audioPlayer" onended="nextTrack()"></audio>
     </div>
 
-    <!-- PAGE 1: WELCOME PAGE -->
+    <!-- PAGE 1: WELCOME PAGE WITH SLIDING HERO BANNER -->
     <section id="page-welcome" class="page active">
-      <div class="hero-card">
+      <div class="hero-card slider-card">
         <span class="badge">BY SAGE</span>
-        <h1>Plan smarter, stay focused, and own your day.</h1>
-        <p>Welcome to <strong>Master Planner</strong>—a clean, all-in-one personal productivity web app built by <strong>SAGE</strong>. Organize your daily to-do lists, set custom alarms and reminders, plan ahead on your monthly calendar, play your own music while you work, and let AI structure your schedule in seconds.</p>
+        <div id="heroSlideContent" class="slide-content">
+          <h1 id="slideTitle">Plan smarter, stay focused, and own your day.</h1>
+          <p id="slideDesc">Welcome to Master Planner—an all-in-one productivity workspace built by SAGE. Manage to-do lists, set escalating reminders, and arrange your day with AI.</p>
+        </div>
+        <div class="slider-dots">
+          <span class="s-dot active" onclick="goToSlide(0)"></span>
+          <span class="s-dot" onclick="goToSlide(1)"></span>
+          <span class="s-dot" onclick="goToSlide(2)"></span>
+        </div>
         <div class="hero-btns">
           <button type="button" class="btn-primary" onclick="showPage('todos')">Start To-Do List</button>
           <button type="button" class="btn-outline" onclick="showPage('planner')">Open AI Schedule</button>
@@ -75,19 +85,19 @@
       <div class="feature-grid">
         <div class="feature-card" onclick="showPage('todos')">
           <h3>✅ Smart To-Do List</h3>
-          <p>Create tasks with priority tags, filter pending or completed items, and earn XP.</p>
+          <p>Prioritize tasks, track progress, and earn XP to level up your rank.</p>
         </div>
         <div class="feature-card" onclick="showPage('planner')">
-          <h3>⚡ AI Schedule Planner</h3>
-          <p>List everything you want to do and let AI arrange it into a timed daily plan.</p>
+          <h3>⚡ Logical AI Schedule</h3>
+          <p>Automatically orders morning routines before work and assigns realistic minutes.</p>
         </div>
         <div class="feature-card" onclick="showPage('reminders')">
-          <h3>⏰ Reminders & Alarms</h3>
-          <p>Schedule alerts with built-in alarm chimes or your own loaded songs.</p>
+          <h3>⏰ Proximity Reminders</h3>
+          <p>Alerts intensify as your deadline approaches (30m, 10m, 2m, and exact time).</p>
         </div>
         <div class="feature-card" onclick="showPage('calendar')">
-          <h3>📅 Monthly Calendar</h3>
-          <p>Browse any month, click a day, and keep track of deadlines and events.</p>
+          <h3>📅 Holidays & Events</h3>
+          <p>View public holidays by country and set custom sound alerts for your events.</p>
         </div>
       </div>
     </section>
@@ -127,8 +137,8 @@
           <select id="startHour">
             <option value="12">12</option><option value="1">1</option><option value="2">2</option>
             <option value="3">3</option><option value="4">4</option><option value="5">5</option>
-            <option value="6">6</option><option value="7">7</option><option value="8">8</option>
-            <option value="9" selected>9</option><option value="10">10</option><option value="11">11</option>
+            <option value="6" selected>6</option><option value="7">7</option><option value="8">8</option>
+            <option value="9">9</option><option value="10">10</option><option value="11">11</option>
           </select>
           <select id="startMin">
             <option value="00" selected>00</option><option value="15">15</option>
@@ -141,7 +151,7 @@
         </div>
       </div>
 
-      <textarea id="aiTaskInput" placeholder="List what you want to do today...&#10;Example: Workout 45 mins, study coding 1.5 hrs, read 30 mins, call family"></textarea>
+      <textarea id="aiTaskInput" placeholder="Dump your day in any order...&#10;Example: Drive to Abuja, bath, wake up and pray, code my app for 1 hr, eat breakfast"></textarea>
 
       <div class="input-row" style="margin-top:10px;">
         <button type="button" id="arrangeBtn" class="btn-primary" style="flex:1;" onclick="generateAISchedule()">⚡ Arrange My Day</button>
@@ -157,27 +167,49 @@
     <section id="page-reminders" class="page">
       <div class="section-head">
         <h2>Reminders & Alarms</h2>
-        <button type="button" class="btn-sm" onclick="playAlarmSound()">🔊 Test Alarm</button>
+        <button type="button" class="btn-sm" onclick="playSoundByType(document.getElementById('remSoundSelect').value)">🔊 Test Sound</button>
       </div>
 
       <div class="card-box">
         <div class="input-row">
-          <input type="text" id="remTitle" placeholder="Reminder title (e.g., Team call, Read chapter)" />
+          <input type="text" id="remTitle" placeholder="Reminder title (e.g., Flight check-in, Study)" />
           <input type="datetime-local" id="remTime" />
+          <select id="remSoundSelect">
+            <option value="bell">Golden Bell</option>
+            <option value="chord">Studio Chord</option>
+            <option value="pulse">Urgent Pulse</option>
+            <option value="custom">My Saved Song</option>
+          </select>
           <button type="button" class="btn-primary" onclick="addReminder()">Set Reminder</button>
         </div>
+        <p class="muted" style="margin-top:8px;">Proximity Alerts: You will receive escalating alerts at 30 mins, 10 mins, 2 mins, and exact due time.</p>
       </div>
 
       <div id="reminderList" class="item-list"></div>
     </section>
 
-    <!-- PAGE 5: MONTHLY CALENDAR -->
+    <!-- PAGE 5: MONTHLY CALENDAR & PUBLIC HOLIDAYS -->
     <section id="page-calendar" class="page">
       <div class="section-head">
         <h2 id="calMonthYear">Calendar</h2>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn-sm" onclick="changeMonth(-1)">◀ Prev</button>
-          <button type="button" class="btn-sm" onclick="changeMonth(1)">Next ▶</button>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="holidayCountry" onchange="saveCountryAndRender()" title="Public Holidays Country">
+
+    <!-- PAGE 5: MONTHLY CALENDAR & PUBLIC HOLIDAYS -->
+    <section id="page-calendar" class="page">
+      <div class="section-head">
+        <h2 id="calMonthYear">Calendar</h2>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="holidayCountry" onchange="saveCountryAndRender()" title="Public Holidays Country">
+            <option value="NG" selected>🇳🇬 Nigeria Holidays</option>
+            <option value="US">🇺🇸 USA Holidays</option>
+            <option value="GB">🇬🇧 UK Holidays</option>
+            <option value="GH">🇬🇭 Ghana Holidays</option>
+            <option value="ZA">🇿🇦 South Africa Holidays</option>
+            <option value="CA">🇨🇦 Canada Holidays</option>
+          </select>
+          <button type="button" class="btn-sm" onclick="changeMonth(-1)">◀</button>
+          <button type="button" class="btn-sm" onclick="changeMonth(1)">▶</button>
         </div>
       </div>
 
@@ -189,20 +221,21 @@
       <div class="card-box" style="margin-top:16px;">
         <h3 id="selectedDateLabel" style="margin:0 0 10px;">Select a date above</h3>
         <div class="input-row">
-          <input type="text" id="calEventInput" placeholder="Add event or deadline for this date..." />
-          <button type="button" class="btn-primary" onclick="addCalendarEvent()">Add Event</button>
+          <input type="text" id="calEventInput" placeholder="Add event for this date..." />
+          <input type="time" id="calEventTime" value="09:00" />
+          <button type="button" class="btn-primary" onclick="addCalendarEvent()">+ Add Event</button>
         </div>
         <div id="calEventList" class="item-list" style="margin-top:10px;"></div>
       </div>
     </section>
 
-       <!-- PAGE 6: SETTINGS & PERSONALIZATION -->
+    <!-- PAGE 6: SETTINGS & PERSONALIZATION -->
     <section id="page-settings" class="page">
       <h2>Settings & Personalization</h2>
 
       <div class="card-box">
         <h3>Appearance Theme</h3>
-        <p class="muted">Choose between Light Mode and Dark Mode.</p>
+        <p class="muted">Switch between Light Mode and Dark Mode.</p>
         <div style="display:flex; gap:10px; margin-top:10px;">
           <button type="button" id="lightThemeBtn" class="btn-outline" onclick="setTheme('light')">☀️ Light Theme</button>
           <button type="button" id="darkThemeBtn" class="btn-primary" onclick="setTheme('dark')">🌙 Dark Theme</button>
@@ -210,14 +243,14 @@
       </div>
 
       <div class="card-box">
-        <h3>Alarm & Chime Sound</h3>
-        <p class="muted">Select what sound plays when a reminder or scheduled task starts.</p>
+        <h3>Default Schedule & Event Chime</h3>
+        <p class="muted">Choose the sound played for scheduled tasks and calendar events.</p>
         <div class="input-row" style="margin-top:10px;">
           <select id="alarmSoundSelect" onchange="saveAlarmSound()">
             <option value="bell">Golden Bell (528Hz)</option>
             <option value="chord">Studio Chord</option>
             <option value="pulse">Double Focus Pulse</option>
-            <option value="custom">My Loaded Song</option>
+            <option value="custom">My Saved Song</option>
           </select>
           <button type="button" class="btn-sm" onclick="playAlarmSound()">🔊 Preview Sound</button>
         </div>
@@ -225,7 +258,7 @@
 
       <div class="card-box">
         <h3>Personal Gemini API Key (Optional)</h3>
-        <p class="muted">If the built-in server AI is offline, paste your free Google AI Studio key here to power AI scheduling directly.</p>
+        <p class="muted">Paste your free Google AI Studio key here for full AI natural-language scheduling.</p>
         <div class="input-row" style="margin-top:10px;">
           <input type="password" id="personalApiKey" placeholder="Paste Gemini API Key..." />
           <button type="button" class="btn-primary" onclick="savePersonalKey()">Save Key</button>
@@ -233,17 +266,17 @@
       </div>
     </section>
 
-    <!-- PAGE 7: ABOUT PAGE -->
+    <!-- PAGE 7: ABOUT MASTER PLANNER -->
     <section id="page-about" class="page">
       <h2>About Master Planner</h2>
       <div class="card-box">
         <p><strong>Master Planner</strong> is a modern personal productivity, to-do list, and AI scheduling web application developed by <strong>SAGE</strong>.</p>
-        <p style="margin-top:10px;">Designed to be simple, fast, and distraction-free, Master Planner combines daily task management, smart AI time-blocking, custom alarms, local music playback, and monthly calendar planning in one clean workspace.</p>
-        <p class="muted" style="margin-top:14px;">Version 2.0 • Engineered by SAGE</p>
+        <p style="margin-top:10px;">Designed to be simple, fast, and distraction-free, Master Planner combines daily task management, smart AI time-blocking, escalating proximity reminders, offline song storage, and monthly holiday calendars in one clean workspace.</p>
+        <p class="muted" style="margin-top:14px;">Version 3.0 • Engineered by SAGE</p>
       </div>
     </section>
 
-    <!-- PAGE 8: CONTACT US PAGE -->
+    <!-- PAGE 8: CONTACT US -->
     <section id="page-contact" class="page">
       <h2>Contact Us</h2>
       <div class="card-box">
@@ -267,4 +300,3 @@
 </body>
 </html>
 
-        
