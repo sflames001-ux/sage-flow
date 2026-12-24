@@ -749,17 +749,50 @@ saveCalEvents(eventsMap);
 renderCalendar();
 }
 /* --- CONTACT US --- */
-function submitContact() {
-const name = document.getElementById("contactName").value.trim();
-const email = document.getElementById("contactEmail").value.trim();
-const msg = document.getElementById("contactMsg").value.trim();
-const status = document.getElementById("contactStatus");
-if (!name || !email || !msg) { status.textContent = "Please fill in all fields."; return; }
-const subject = encodeURIComponent("Master Planner Contact from " + name);
-const body = encodeURIComponent("From: " + name + " (" + email + ")\n\n" + msg);
-window.location.href = "mailto:your-email@gmail.com" + subject + "&body=" + body;
-status.textContent = "Opening your email app to send your message to SAGE...";
+async function submitContact() {
+  const name = document.getElementById("contactName").value.trim();
+  const email = document.getElementById("contactEmail").value.trim();
+  const msg = document.getElementById("contactMsg").value.trim();
+  const status = document.getElementById("contactStatus");
+
+  if (!name || !email || !msg) {
+    status.textContent = "Please fill in all fields.";
+    return;
+  }
+
+  const ACCESS_KEY ="64a0f61c-47df-4ff6-a68c-4dae5d4e84d1";
+  status.textContent = "Sending message...";
+
+  try {
+    const response = await fetch("https://web3forms.com", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({
+        access_key: ACCESS_KEY,
+        subject: "Master Planner Contact from " + name,
+        name: name,
+        email: email,
+        message: msg
+      })
+    });
+
+    const result = await response.json();
+    if (result.success) {
+      document.getElementById("contactName").value = "";
+      document.getElementById("contactEmail").value = "";
+      document.getElementById("contactMsg").value = "";
+      status.textContent = "Message sent! SAGE will get back to you soon.";
+    } else {
+      throw new Error(result.message || "Could not send message.");
+    }
+  } catch (err) {
+    status.textContent = "Error: " + err.message;
+  }
 }
+
 
 
 
