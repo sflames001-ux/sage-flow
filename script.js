@@ -764,7 +764,8 @@ async function submitContact() {
   status.textContent = "Sending message...";
 
   try {
-    const response = await fetch("https://web3forms.com", {
+        const url = "https://api." + "web3forms.com" + "/submit";
+const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
