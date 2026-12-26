@@ -1,11 +1,10 @@
-
 {
   "name": "Master Planner",
   "short_name": "Master Planner",
-  "description": "AI Daily Quest Planner & Productivity Studio by SAGE",
+  "description":"AI Daily Quest Planner & Productivity Studio by SAGE",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090d16",
+   "background_color": "#090d16",
   "theme_color": "#090d16",
       "icons": [
     {
@@ -21,3 +20,4 @@
       "purpose": "any"
     }
   ]
+}
